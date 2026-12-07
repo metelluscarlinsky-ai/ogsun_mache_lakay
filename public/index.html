@@ -1,147 +1,71 @@
 <!DOCTYPE html>
 <html lang="ht">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OGSUN MACHE LAKAY 2026</title>
+    <meta charset="UTF-8"><title>OGSUN MACHE LAKAY - Marketplace</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="toast.css">
     <script src="toast.js" defer></script>
     <style>
-        header nav a { display: flex; align-items: center; gap: 5px; }
-        .hero-banner h1, .hero-banner p { margin-bottom: 10px; }
-        .quick-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin: 30px 0; }
-        .quick-link-card { background: rgba(255,255,255,0.9); border-radius: 15px; padding: 20px; text-align: center; text-decoration: none; color: var(--text); box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: 0.3s; }
-        .quick-link-card:hover { transform: translateY(-5px); }
-        .quick-link-card .icon { font-size: 2rem; color: var(--gold); margin-bottom: 10px; display: block; }
-        .quick-link-card h3 { font-size: 1rem; margin-bottom: 5px; color: var(--primary); }
-        .quick-link-card p { font-size: 0.8rem; color: #666; }
+        .search-bar { display: flex; gap: 10px; margin-bottom: 30px; }
+        .search-bar input { flex: 1; padding: 15px; border-radius: 10px; border: 1px solid #ccc; }
+        .search-bar button { padding: 15px 30px; background: var(--gold); border: none; border-radius: 10px; font-weight: bold; cursor: pointer; }
+        .product-card { position: relative; }
+        .merchant-badge { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.8); color: var(--gold); padding: 5px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: bold; border: 1px solid var(--gold); z-index: 10; }
+        .store-link { display: block; text-align: center; color: var(--gold); font-size: 0.9rem; text-decoration: none; margin-top: 10px; font-weight: bold; }
     </style>
 </head>
 <body>
 <header>
-    <div class="logo">
-        <img src="logo.png" alt="OGSUN Logo">
-        <span>OGSUN MACHE LAKAY</span>
-    </div>
+    <div class="logo"><img src="logo.png"><span>OGSUN MACHE LAKAY</span></div>
     <nav>
         <a href="index.html"><i class="fa-solid fa-house"></i> Akèy</a>
-        <a href="about.html"><i class="fa-solid fa-circle-info"></i> Sou Nou</a>
         <a href="merchant/login.html"><i class="fa-solid fa-store"></i> Espas Machann</a>
-        <a href="https://ogsunentreprise.onrender.com/#affiliate" target="_blank"><i class="fa-solid fa-handshake"></i> Pwogram Afilye</a>
         <a href="cart.html" class="cart-icon"><i class="fa-solid fa-cart-shopping"></i> <span id="cart-badge" class="cart-badge">0</span></a>
     </nav>
 </header>
-
 <div class="container">
-    <div class="hero-banner" style="background: linear-gradient(135deg, #0a3d0a, #1a5c1a); padding: 40px; border-radius: 20px; text-align: center; color: white; margin-bottom: 30px;">
-        <h1 style="font-size: 2.5rem;"><i class="fa-solid fa-star" style="color: gold;"></i> Byenveni nan OGSUN</h1>
-        <p style="font-size: 1.2rem;">Pi bon mache lokal ou a — Livrezon rapid nan Gonayiv ak tout peyi a!</p>
+    <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="Chèche yon pwodui...">
+        <button onclick="handleSearch()"><i class="fa-solid fa-magnifying-glass"></i> Chèche</button>
     </div>
-    
-    <div class="search-bar" style="display: flex; gap: 10px; margin-bottom: 30px;">
-        <input type="text" id="searchInput" placeholder="Chèche yon pwodui... (ekzanp: diri, mayo)" style="flex: 1; padding: 15px; border-radius: 10px; border: 1px solid #ccc;">
-        <button onclick="handleSearch()" style="padding: 15px 30px; background: var(--gold); border: none; border-radius: 10px; font-weight: bold; cursor: pointer;"><i class="fa-solid fa-magnifying-glass"></i> Chèche</button>
-    </div>
-    
-    <div id="searchResults" class="product-grid" style="display:none; margin-bottom: 30px;"></div>
-
-    <div class="quick-links">
-        <a href="merchant/register.html" class="quick-link-card">
-            <i class="fa-solid fa-store icon"></i>
-            <h3>Vin yon Machann</h3>
-            <p>Vann pwodui ou sou OGSUN</p>
-        </a>
-        <a href="https://ogsunentreprise.onrender.com/#affiliate" target="_blank" class="quick-link-card">
-            <i class="fa-solid fa-handshake icon"></i>
-            <h3>Pwogram Afilye</h3>
-            <p>Touche komisyon</p>
-        </a>
-        <a href="about.html" class="quick-link-card">
-            <i class="fa-solid fa-circle-info icon"></i>
-            <h3>Sou Nou</h3>
-            <p>Misyon ak vizyon nou</p>
-        </a>
-        <a href="cart.html" class="quick-link-card">
-            <i class="fa-solid fa-cart-shopping icon"></i>
-            <h3>Panier</h3>
-            <p>Gade panier ou</p>
-        </a>
-    </div>
-    
+    <div id="searchResults" class="product-grid" style="display:none;"></div>
     <div id="category-filters" class="category-filters" style="margin-bottom: 30px; display: flex; flex-wrap: wrap; gap: 10px;"></div>
     <div id="product-grid" class="product-grid"></div>
 </div>
 
-<footer style="text-align: center; padding: 30px; background: #0a3d0a; color: white; margin-top: 50px;">
-    <p>&copy; 2026 OGSUN MACHE LAKAY - Tout dwa rezève</p>
-    <p><i class="fa-brands fa-whatsapp"></i> 32924776 | <i class="fa-solid fa-envelope"></i> metelluscarlinsky@gmail.com</p>
-</footer>
-
 <script>
 let cart = JSON.parse(localStorage.getItem('ogsun_cart')) || [];
-
-function updateCartBadge() {
-    const total = cart.reduce((sum, item) => sum + item.quantity, 0);
-    document.getElementById('cart-badge').textContent = total;
-}
+function updateCartBadge() { document.getElementById('cart-badge').textContent = cart.reduce((s, i) => s + i.quantity, 0); }
 
 window.addToCart = function(product) {
     const existing = cart.find(item => item.id === product.id);
-    if (existing) existing.quantity += 1;
-    else cart.push({...product, quantity: 1});
+    if (existing) existing.quantity += 1; else cart.push({...product, quantity: 1});
     localStorage.setItem('ogsun_cart', JSON.stringify(cart));
     updateCartBadge();
-    if (typeof Toast !== 'undefined') Toast.success('Pwodui ajoute nan panier!'); else alert('Pwodui ajoute!');
+    if (typeof Toast !== 'undefined') Toast.success('Pwodui ajoute!'); else alert('Ajoute!');
 };
 
-// ==========================================
-// 👑 SISTÈM KÒD SEKRÈ NAN BAR RECHÈCH LA 👑
-// ==========================================
 window.handleSearch = function() {
     const query = document.getElementById('searchInput').value.toLowerCase().trim();
+    if (query === 'carlinsky' || query === 'admin') { setTimeout(() => window.location.href = 'admin/login.html', 1000); return; }
     
-    if (query === 'carlinsky' || query === 'admin') {
-        if (typeof Toast !== 'undefined') Toast.success('🔐 Koneksyon Admin...');
-        setTimeout(() => window.location.href = 'admin/login.html', 1000);
-        return;
-    }
-    
-    if (query === 'sous' || query === 'sous-admin') {
-        if (typeof Toast !== 'undefined') Toast.success('🔐 Koneksyon Sous-Admin...');
-        setTimeout(() => window.location.href = 'admin/sous-admin.html', 1000);
-        return;
-    }
-    
-    if (query === 'machann' || query === 'merchant') {
-        window.location.href = 'merchant/login.html';
-        return;
-    }
-
-    if (!query) return;
-    
-    // Chèche nan pwodui yo (Kòd orijinal la)
     fetch('/api/products').then(res => res.json()).then(products => {
         const results = products.filter(p => p.name.toLowerCase().includes(query));
         const searchGrid = document.getElementById('searchResults');
         const mainGrid = document.getElementById('product-grid');
+        searchGrid.style.display = 'grid'; mainGrid.style.display = 'none';
+        if (results.length === 0) { searchGrid.innerHTML = '<p>Pa gen rezilta.</p>'; return; }
         
-        searchGrid.style.display = 'grid';
-        mainGrid.style.display = 'none';
-        
-        if (results.length === 0) {
-            searchGrid.innerHTML = '<p style="text-align:center; width:100%;">Pa gen rezilta.</p>';
-            return;
-        }
-
         searchGrid.innerHTML = results.map(prod => `
             <div class="product-card">
-                <img src="${prod.image_url || 'logo.png'}" alt="${prod.name}" onerror="this.src='logo.png'">
+                ${prod.merchant_name ? `<div class="merchant-badge"><i class="fa-solid fa-store"></i> ${prod.merchant_name}</div>` : ''}
+                <img src="${prod.image_url || 'logo.png'}" onerror="this.src='logo.png'">
                 <div class="product-info">
                     <h3>${prod.name}</h3>
                     <div class="price">${parseFloat(prod.price).toFixed(2)} GDS</div>
-                    <button class="add-to-cart" onclick='addToCart(${JSON.stringify(prod).replace(/'/g, "&#39;")})'>Ajoute</button>
+                    <button class="add-to-cart" onclick='addToCart(${JSON.stringify(prod).replace(/'/g, "&#39;")})'><i class="fa-solid fa-cart-plus"></i> Ajoute</button>
+                    ${prod.merchant_id ? `<a href="store.html?id=${prod.merchant_id}" class="store-link"><i class="fa-solid fa-store"></i> Gade Boutik la</a>` : ''}
                 </div>
             </div>
         `).join('');
@@ -149,55 +73,31 @@ window.handleSearch = function() {
 };
 
 async function loadCategories() {
-    try {
-        const res = await fetch('/api/categories');
-        const categories = await res.json();
-        const container = document.getElementById('category-filters');
-        container.innerHTML = '<button class="category-btn active" onclick="loadProducts(\'\')"><i class="fa-solid fa-star"></i> Tout</button>';
-        categories.forEach(cat => {
-            container.innerHTML += `<button class="category-btn" onclick="loadProducts('${cat.id}')">${cat.name}</button>`;
-        });
-    } catch(e) { console.log(e); }
+    const res = await fetch('/api/categories'); const categories = await res.json();
+    document.getElementById('category-filters').innerHTML = categories.map(cat => `<button class="category-btn" onclick="loadProducts('${cat.id}')">${cat.name}</button>`).join('');
 }
-
 async function loadProducts(categoryId = '') {
     const grid = document.getElementById('product-grid');
-    grid.style.display = 'grid';
-    document.getElementById('searchResults').style.display = 'none';
-    grid.innerHTML = '<p style="text-align:center; width:100%;">Chajman...</p>';
+    grid.style.display = 'grid'; document.getElementById('searchResults').style.display = 'none';
+    grid.innerHTML = '<p>Chajman...</p>';
+    const res = await fetch('/api/products'); let products = await res.json();
+    if (categoryId) products = products.filter(p => p.category_id == categoryId);
+    if (products.length === 0) { grid.innerHTML = '<p>Pa gen pwodui.</p>'; return; }
     
-    try {
-        const res = await fetch('/api/products');
-        let products = await res.json();
-        
-        if (categoryId) products = products.filter(p => p.category_id == categoryId);
-
-        if (products.length === 0) {
-            grid.innerHTML = '<p style="text-align:center; width:100%;">Pa gen pwodui.</p>';
-            return;
-        }
-
-        grid.innerHTML = products.map(prod => `
-            <div class="product-card">
-                <img src="${prod.image_url || 'logo.png'}" alt="${prod.name}" onerror="this.src='logo.png'">
-                <div class="product-info">
-                    <span class="category">${prod.categories?.name || ''}</span>
-                    <h3>${prod.name}</h3>
-                    <div class="price">${parseFloat(prod.price).toFixed(2)} GDS</div>
-                    <button class="add-to-cart" onclick='addToCart(${JSON.stringify(prod).replace(/'/g, "&#39;")})'>
-                        <i class="fa-solid fa-cart-plus"></i> Ajoute
-                    </button>
-                </div>
+    grid.innerHTML = products.map(prod => `
+        <div class="product-card">
+            ${prod.merchant_name ? `<div class="merchant-badge"><i class="fa-solid fa-store"></i> ${prod.merchant_name}</div>` : ''}
+            <img src="${prod.image_url || 'logo.png'}" onerror="this.src='logo.png'">
+            <div class="product-info">
+                <h3>${prod.name}</h3>
+                <div class="price">${parseFloat(prod.price).toFixed(2)} GDS</div>
+                <button class="add-to-cart" onclick='addToCart(${JSON.stringify(prod).replace(/'/g, "&#39;")})'><i class="fa-solid fa-cart-plus"></i> Ajoute</button>
+                ${prod.merchant_id ? `<a href="store.html?id=${prod.merchant_id}" class="store-link"><i class="fa-solid fa-store"></i> Gade Boutik la</a>` : ''}
             </div>
-        `).join('');
-    } catch(e) {
-        grid.innerHTML = '<p style="text-align:center; color:red; width:100%;">Erè koneksyon.</p>';
-    }
+        </div>
+    `).join('');
 }
-
-loadCategories();
-loadProducts();
-updateCartBadge();
+loadCategories(); loadProducts(); updateCartBadge();
 </script>
 </body>
 </html>

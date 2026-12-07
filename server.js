@@ -24,7 +24,6 @@ const supabase = createClient(
 const JWT_SECRET = 'OgsunSecret2026!';
 const upload = multer({ storage: multer.memoryStorage() });
 
-// ========== MIDDLEWARE POU SOOVE KÒD AFILYE A (30 JOU) ==========
 app.use((req, res, next) => {
     if (req.query.ref) {
         res.cookie('affiliate_ref', req.query.ref, { maxAge: 30 * 24 * 60 * 60 * 1000, httpOnly: true });
@@ -32,24 +31,17 @@ app.use((req, res, next) => {
     next();
 });
 
-// ========== WOUT SEKRÈ POU THANK YOU PAGE LAN ==========
+// ========== WEBHOOK PATNÈ ==========
 app.post('/api/webhook/sale', async (req, res) => {
     try {
         const { referral_code, customer_name, amount } = req.body;
-        
-        // Nou voye l bay Enterprise lan ak kle ki nan .env la
         await axios.post('https://ogsunentreprise.onrender.com/api/partner/webhook/sale', {
-            api_key: process.env.OGSUN_API_KEY, // Kle a chache nan .env
+            api_key: process.env.OGSUN_API_KEY,
             referral_code: referral_code,
             customer_name: customer_name,
             amount: amount,
             site_source: "OGSUN MACHE LAKAY"
-        }, {
-            headers: { 'Content-Type': 'application/json' },
-            timeout: 5000
-        });
-        
-        console.log('✅ Webhook voye soti nan paj Thank You.');
+        }, { headers: { 'Content-Type': 'application/json' }, timeout: 5000 });
         res.json({ success: true });
     } catch (error) {
         console.error('❌ Erè webhook Thank You:', error.message);
@@ -57,7 +49,7 @@ app.post('/api/webhook/sale', async (req, res) => {
     }
 });
 
-// ========== ADMIN AUTH ==========
+// ========== ADMIN ==========
 const verifyAdmin = (req, res, next) => {
   const t = req.headers['authorization'];
   if (!t) return res.status(401).json({ error: 'Non otorize' });
@@ -73,12 +65,12 @@ app.post('/api/admin/login', (req, res) => {
 
 // ========== MACHANN ==========
 app.post('/api/merchant/register', async (req, res) => {
-  const { name, email, phone, password } = req.body;
+  const { name, email, phone, password, website_link } = req.body;
   const id = 'M' + Date.now();
   const sub_end = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
   const { error } = await supabase.from('merchants').insert([{ 
-      id, name, email, phone, password, status: 'active', sub_end, is_verified: true
+      id, name, email, phone, password, website_link: website_link || null, status: 'active', sub_end, is_verified: true
   }]);
   
   if (error) return res.status(400).json({ error: error.message });
@@ -107,8 +99,8 @@ app.post('/api/merchant/products', upload.single('image'), async (req, res) => {
 
     const { data, error } = await supabase.from('products').insert([{
       name: req.body.name, price: parseFloat(req.body.price), category_id: parseInt(req.body.category_id || 1),
-      image_url: image_url, merchant_id: req.body.merchant_id || null,
-      merchant_phone: req.body.merchant_phone || null, merchant_name: req.body.merchant_name || null
+      image_url: image_url, merchant_id: req.body.merchant_id, 
+      merchant_phone: req.body.merchant_phone, merchant_name: req.body.merchant_name
     }]).select();
     if (error) throw error;
     res.json({ success: true, id: data[0].id });
@@ -117,18 +109,32 @@ app.post('/api/merchant/products', upload.single('image'), async (req, res) => {
   }
 });
 
-// ========== KÒMAND ==========
+// ========== BOUTIK (STORE) ==========
+app.get('/api/store/:id', async (req, res) => {
+    const { data: merchant } = await supabase.from('merchants').select('*').eq('id', req.params.id).single();
+    if (!merchant) return res.status(404).json({ error: 'Machann pa jwenn' });
+    
+    const { data: products } = await supabase.from('products').select('*').eq('merchant_id', req.params.id).order('id', { ascending: false });
+    res.json({ merchant, products: products || [] });
+});
+
+// ========== KÒMAND (AK TAX SEKRÈ) ==========
 app.post('/api/order', async (req, res) => {
   try {
     const refCode = req.query.ref || req.cookies.affiliate_ref;
+    const totalAmount = parseFloat(req.body.total);
+    
+    // TAX SEKRÈ A: Nou kalkile 5% (ou ka chanje sa)
+    const platformFee = totalAmount * 0.05; 
 
     const { data, error } = await supabase.from('orders').insert([{
         customer_name: req.body.customer_name,
         customer_phone: req.body.customer_phone,
         customer_address: req.body.customer_address,
         items: req.body.items,
-        total: req.body.total,
+        total: totalAmount,
         delivery_fee: req.body.delivery_fee,
+        platform_fee: platformFee, // Nou sove tax la isit la
         affiliate_code: refCode || null,
         status: 'pending',
         created_at: new Date().toISOString()
@@ -161,19 +167,8 @@ app.get('/api/admin/merchants', verifyAdmin, async (req, res) => {
   res.json(data || []);
 });
 
-app.put('/api/admin/merchants/:id/pay', verifyAdmin, async (req, res) => {
-  const sub_end = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  await supabase.from('merchants').update({ status: 'active', sub_end }).eq('id', req.params.id);
-  res.json({ success: true });
-});
-
-app.put('/api/admin/merchants/:id/suspend', verifyAdmin, async (req, res) => {
-  await supabase.from('merchants').update({ status: 'suspended' }).eq('id', req.params.id);
-  res.json({ success: true });
-});
-
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/admin', express.static(path.join(__dirname, 'admin')));
 app.use('/merchant', express.static(path.join(__dirname, 'merchant')));
 
-app.listen(process.env.PORT || 8000, '0.0.0.0', () => console.log('🌴 OGSUN sou pò ' + (process.env.PORT || 8000)));
+app.listen(process.env.PORT || 8000, '0.0.0.0', () => console.log('🌴 OGSUN MARKETPLACE sou pò ' + (process.env.PORT || 8000)));
