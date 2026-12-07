@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ht"><head><meta charset="UTF-8"><title>Dashboard Livrè</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+body{font-family:sans-serif;background:#0d1117;color:white;margin:0;padding:20px}
+.header{display:flex;justify-content:space-between;background:#161b22;padding:15px;border-radius:10px;border:1px solid #30363d;margin-bottom:20px;align-items:center}
+.toggle-btn{padding:10px 20px;border-radius:30px;font-weight:bold;border:none;cursor:pointer;font-size:1rem}
+.offline{background:#ef4444;color:white}
+.online{background:#00d494;color:black}
+.order-card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:15px;margin-bottom:15px}
+.btn-accept{background:#00d494;color:black;border:none;padding:10px;width:100%;border-radius:5px;font-weight:bold;cursor:pointer;margin-top:10px}
+</style></head>
+<body>
+<div class="header"><div><strong style="color:#00d494" id="driverName">Livrè</strong><br><small id="driverPhone">Telefòn</small></div>
+<button id="statusBtn" class="toggle-btn offline" onclick="toggleStatus()">🔴 Offline</button>
+</div>
+<h3><i class="fa-solid fa-bell"></i> Kòmand ki Disponib (<span id="count">0</span>)</h3>
+<div id="available-orders"></div>
+<script>
+const token = localStorage.getItem('driver_token');
+const driver = JSON.parse(localStorage.getItem('driver_data') || '{}');
+if(!token) window.location.href='login.html';
+document.getElementById('driverName').textContent = driver.name;
+document.getElementById('driverPhone').textContent = driver.phone;
+
+let isOnline = driver.is_online;
+
+function updateUI() {
+    const btn = document.getElementById('statusBtn');
+    if(isOnline) { btn.textContent = '🟢 Online'; btn.className = 'toggle-btn online'; }
+    else { btn.textContent = '🔴 Offline'; btn.className = 'toggle-btn offline'; }
+}
+updateUI();
+
+async function toggleStatus() {
+    isOnline = !isOnline;
+    updateUI();
+    await fetch('/api/driver/status', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ driver_id: driver.id, is_online: isOnline }) });
+    if(isOnline) fetchOrders();
+    else document.getElementById('available-orders').innerHTML = '<p style="text-align:center;color:#8b949e;">Ou offline. Mete w online pou w resevwa kòmand.</p>';
+}
+
+async function fetchOrders() {
+    if(!isOnline) return;
+    const res = await fetch('/api/driver/available-orders');
+    const orders = await res.json();
+    document.getElementById('count').textContent = orders.length;
+    if(orders.length === 0) { document.getElementById('available-orders').innerHTML = '<p style="text-align:center;color:#8b949e;">Pa gen nouvo kòmand pou kounye a.</p>'; return; }
+    
+    document.getElementById('available-orders').innerHTML = orders.map(o => `
+        <div class="order-card">
+            <strong>Kòmand #${o.id}</strong><br>
+            <span style="color:#8b949e;">Kliyan: ${o.customer_name} | ${o.customer_phone}</span><br>
+            <span style="color:#8b949e;">Adrès: ${o.customer_address}</span><br>
+            <strong style="color:#d4a017;">Total: ${o.total} GDS</strong>
+            <button class="btn-accept" onclick="acceptOrder(${o.id})">Aksepte Kòmand</button>
+        </div>
+    `).join('');
+}
+
+async function acceptOrder(orderId) {
+    const res = await fetch('/api/driver/accept/' + orderId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ driver_id: driver.id }) });
+    const d = await res.json();
+    if(d.success) { alert('Ou aksepte kòmand lan! Ale livré l.'); fetchOrders(); }
+}
+
+// Chak 5 segond, tcheke si gen nouvo kòmand si w online
+setInterval(() => { if(isOnline) fetchOrders(); }, 5000);
+if(isOnline) fetchOrders();
+</script>
+</body></html>
