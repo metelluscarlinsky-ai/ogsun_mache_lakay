@@ -164,3 +164,11 @@ app.use('/merchant', express.static(path.join(__dirname, 'merchant')));
 app.use('/driver', express.static(path.join(__dirname, 'driver')));
 
 app.listen(process.env.PORT || 8000, '0.0.0.0', () => console.log('🌴 OGSUN MARKETPLACE (UberEats Style) sou pò ' + (process.env.PORT || 8000)));
+
+// WOUT POU KLIYAN WÈ KÒMAND PA L YO
+app.get('/api/customer/orders', async (req, res) => {
+    const { phone } = req.query;
+    if(!phone) return res.json([]);
+    const { data } = await supabase.from('orders').select('*').eq('customer_phone', phone).order('id', { ascending: false });
+    res.json(data || []);
+});
