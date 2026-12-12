@@ -65,6 +65,12 @@ app.post('/api/merchant/login', async (req, res) => {
   res.json({ success: true, token: jwt.sign({ id: m.id, role: 'merchant' }, JWT_SECRET, { expiresIn: '24h' }), merchant: m });
 });
 
+// Machann wè kòmand ki pou li yo
+app.get('/api/merchant/orders/:merchantId', async (req, res) => {
+    const { data } = await supabase.from('orders').select('*').eq('merchant_id', req.params.merchantId).order('id', { ascending: false });
+    res.json(data || []);
+});
+
 app.post('/api/merchant/products', upload.single('image'), async (req, res) => {
   try {
     let image_url = 'logo.png';
@@ -80,7 +86,7 @@ app.post('/api/merchant/products', upload.single('image'), async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// ========== LIVRÈ (DRIVERS) ==========
+// ========== LIVRÈ ==========
 app.post('/api/driver/register', async (req, res) => {
     const { name, phone, password } = req.body;
     const id = 'D' + Date.now();
@@ -96,34 +102,52 @@ app.post('/api/driver/login', async (req, res) => {
 });
 
 app.put('/api/driver/status', async (req, res) => {
-    const { driver_id, is_online } = req.body;
-    await supabase.from('drivers').update({ is_online }).eq('id', driver_id);
+    await supabase.from('drivers').update({ is_online: req.body.is_online }).eq('id', req.body.driver_id);
     res.json({ success: true });
 });
 
-// Livrè a chèche kòmand ki poko pran yo
+// Livrè wè kòmand ki pa gen livrè
 app.get('/api/driver/available-orders', async (req, res) => {
     const { data } = await supabase.from('orders').select('*').is('driver_id', null).eq('status', 'pending').order('id', { ascending: true });
     res.json(data || []);
 });
 
-// Livrè a pran yon kòmand
+// Livrè aksepte yon kòmand
 app.put('/api/driver/accept/:orderId', async (req, res) => {
-    const { driver_id } = req.body;
-    const { error } = await supabase.from('orders').update({ driver_id, delivery_status: 'accepted' }).eq('id', req.params.orderId);
+    const { error } = await supabase.from('orders').update({ driver_id: req.body.driver_id, delivery_status: 'accepted' }).eq('id', req.params.orderId);
     if (error) return res.status(500).json({ error: error.message });
     res.json({ success: true });
 });
 
-// ========== KÒMAND ==========
+// Livrè wè kòmand li aksepte yo
+app.get('/api/driver/my-orders/:driverId', async (req, res) => {
+    const { data } = await supabase.from('orders').select('*').eq('driver_id', req.params.driverId).order('id', { ascending: false });
+    res.json(data || []);
+});
+
+// ========== KÒMAND (AK LYEN MACHANN) ==========
 app.post('/api/order', async (req, res) => {
   try {
     const refCode = req.query.ref || req.cookies.affiliate_ref;
-    const platformFee = parseFloat(req.body.total) * 0.05; 
+    const totalAmount = parseFloat(req.body.total);
+    const platformFee = totalAmount * 0.05; 
+    
+    // Nou jwenn machann lan ki posede premye pwodui a
+    let merchant_id = null, merchant_name = null, merchant_phone = null;
+    if (req.body.items && req.body.items.length > 0) {
+        const pId = req.body.items[0].id;
+        const { data: prod } = await supabase.from('products').select('*').eq('id', pId).single();
+        if (prod && prod.merchant_id) {
+            merchant_id = prod.merchant_id;
+            merchant_name = prod.merchant_name;
+            merchant_phone = prod.merchant_phone;
+        }
+    }
 
     const { data, error } = await supabase.from('orders').insert([{
         customer_name: req.body.customer_name, customer_phone: req.body.customer_phone, customer_address: req.body.customer_address,
-        items: req.body.items, total: req.body.total, delivery_fee: req.body.delivery_fee, platform_fee: platformFee,
+        items: req.body.items, total: totalAmount, delivery_fee: req.body.delivery_fee, platform_fee: platformFee,
+        merchant_id, merchant_name, merchant_phone,
         affiliate_code: refCode || null, status: 'pending', delivery_status: 'pending', created_at: new Date().toISOString()
     }]).select();
 
@@ -133,6 +157,11 @@ app.post('/api/order', async (req, res) => {
 });
 
 // ========== LÒT API ==========
+app.get('/api/customer/orders', async (req, res) => {
+    const { data } = await supabase.from('orders').select('*').eq('customer_phone', req.query.phone).order('id', { ascending: false });
+    res.json(data || []);
+});
+
 app.get('/api/products', async (req, res) => {
   const { data } = await supabase.from('products').select('*').order('id', { ascending: false });
   const cats = [{id:1,name:'Manje'},{id:2,name:'Bwason'},{id:3,name:'Vètman'},{id:4,name:'Elektwonik'},{id:5,name:'Kay'},{id:6,name:'Bote'},{id:7,name:'Sante'},{id:8,name:'Lwazi'},{id:9,name:'Edikasyon'},{id:10,name:'Lòt'}];
@@ -163,12 +192,4 @@ app.use('/admin', express.static(path.join(__dirname, 'admin')));
 app.use('/merchant', express.static(path.join(__dirname, 'merchant')));
 app.use('/driver', express.static(path.join(__dirname, 'driver')));
 
-app.listen(process.env.PORT || 8000, '0.0.0.0', () => console.log('🌴 OGSUN MARKETPLACE (UberEats Style) sou pò ' + (process.env.PORT || 8000)));
-
-// WOUT POU KLIYAN WÈ KÒMAND PA L YO
-app.get('/api/customer/orders', async (req, res) => {
-    const { phone } = req.query;
-    if(!phone) return res.json([]);
-    const { data } = await supabase.from('orders').select('*').eq('customer_phone', phone).order('id', { ascending: false });
-    res.json(data || []);
-});
+app.listen(process.env.PORT || 8000, '0.0.0.0', () => console.log('🌴 OGSUN MARKETPLACE (UberEats) sou pò ' + (process.env.PORT || 8000)));

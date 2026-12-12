@@ -7,15 +7,33 @@ body{font-family:sans-serif;background:#0d1117;color:white;margin:0;padding:20px
 .toggle-btn{padding:10px 20px;border-radius:30px;font-weight:bold;border:none;cursor:pointer;font-size:1rem}
 .offline{background:#ef4444;color:white}
 .online{background:#00d494;color:black}
+.tabs{display:flex;gap:10px;margin-bottom:20px}
+.tab-btn{flex:1;padding:12px;border-radius:10px;border:none;background:#161b22;color:white;font-weight:bold;cursor:pointer}
+.tab-btn.active{background:#00d494;color:black}
 .order-card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:15px;margin-bottom:15px}
 .btn-accept{background:#00d494;color:black;border:none;padding:10px;width:100%;border-radius:5px;font-weight:bold;cursor:pointer;margin-top:10px}
+.btn-wa{background:#25d366;color:black;border:none;padding:10px;width:100%;border-radius:5px;font-weight:bold;cursor:pointer;margin-top:10px;text-decoration:none;display:block;text-align:center}
 </style></head>
 <body>
 <div class="header"><div><strong style="color:#00d494" id="driverName">Livrè</strong><br><small id="driverPhone">Telefòn</small></div>
 <button id="statusBtn" class="toggle-btn offline" onclick="toggleStatus()">🔴 Offline</button>
 </div>
-<h3><i class="fa-solid fa-bell"></i> Kòmand ki Disponib (<span id="count">0</span>)</h3>
-<div id="available-orders"></div>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('available', this)">Kòmand Disponib</button>
+    <button class="tab-btn" onclick="switchTab('myorders', this)">Kòmand Mwen</button>
+</div>
+
+<div id="available-tab">
+    <h3><i class="fa-solid fa-bell"></i> Nouvo Kòmand (<span id="count">0</span>)</h3>
+    <div id="available-orders"></div>
+</div>
+
+<div id="myorders-tab" style="display:none;">
+    <h3><i class="fa-solid fa-box"></i> Kòmand M ap Livré</h3>
+    <div id="my-orders"></div>
+</div>
+
 <script>
 const token = localStorage.getItem('driver_token');
 const driver = JSON.parse(localStorage.getItem('driver_data') || '{}');
@@ -24,7 +42,6 @@ document.getElementById('driverName').textContent = driver.name;
 document.getElementById('driverPhone').textContent = driver.phone;
 
 let isOnline = driver.is_online;
-
 function updateUI() {
     const btn = document.getElementById('statusBtn');
     if(isOnline) { btn.textContent = '🟢 Online'; btn.className = 'toggle-btn online'; }
@@ -33,39 +50,53 @@ function updateUI() {
 updateUI();
 
 async function toggleStatus() {
-    isOnline = !isOnline;
-    updateUI();
+    isOnline = !isOnline; updateUI();
     await fetch('/api/driver/status', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ driver_id: driver.id, is_online: isOnline }) });
-    if(isOnline) fetchOrders();
-    else document.getElementById('available-orders').innerHTML = '<p style="text-align:center;color:#8b949e;">Ou offline. Mete w online pou w resevwa kòmand.</p>';
+    if(isOnline) { fetchAvailableOrders(); fetchMyOrders(); }
 }
 
-async function fetchOrders() {
-    if(!isOnline) return;
-    const res = await fetch('/api/driver/available-orders');
-    const orders = await res.json();
+function switchTab(tab, el) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('available-tab').style.display = tab === 'available' ? 'block' : 'none';
+    document.getElementById('myorders-tab').style.display = tab === 'myorders' ? 'block' : 'none';
+    if(tab === 'available') fetchAvailableOrders();
+    if(tab === 'myorders') fetchMyOrders();
+}
+
+async function fetchAvailableOrders() {
+    if(!isOnline) { document.getElementById('available-orders').innerHTML = '<p style="text-align:center;color:#8b949e;">Mete w online pou w wè kòmand.</p>'; return; }
+    const res = await fetch('/api/driver/available-orders'); const orders = await res.json();
     document.getElementById('count').textContent = orders.length;
-    if(orders.length === 0) { document.getElementById('available-orders').innerHTML = '<p style="text-align:center;color:#8b949e;">Pa gen nouvo kòmand pou kounye a.</p>'; return; }
+    if(orders.length === 0) { document.getElementById('available-orders').innerHTML = '<p style="text-align:center;color:#8b949e;">Pa gen nouvo kòmand.</p>'; return; }
     
     document.getElementById('available-orders').innerHTML = orders.map(o => `
-        <div class="order-card">
-            <strong>Kòmand #${o.id}</strong><br>
-            <span style="color:#8b949e;">Kliyan: ${o.customer_name} | ${o.customer_phone}</span><br>
-            <span style="color:#8b949e;">Adrès: ${o.customer_address}</span><br>
-            <strong style="color:#d4a017;">Total: ${o.total} GDS</strong>
-            <button class="btn-accept" onclick="acceptOrder(${o.id})">Aksepte Kòmand</button>
-        </div>
+        <div class="order-card"><strong>Kòmand #${o.id}</strong><br><span style="color:#8b949e;">Total: ${o.total} GDS</span><br><button class="btn-accept" onclick="acceptOrder(${o.id})">Aksepte Kòmand</button></div>
     `).join('');
 }
 
 async function acceptOrder(orderId) {
-    const res = await fetch('/api/driver/accept/' + orderId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ driver_id: driver.id }) });
-    const d = await res.json();
-    if(d.success) { alert('Ou aksepte kòmand lan! Ale livré l.'); fetchOrders(); }
+    await fetch('/api/driver/accept/' + orderId, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ driver_id: driver.id }) });
+    alert('Ou aksepte kòmand lan! Gade nan "Kòmand Mwen".');
+    fetchAvailableOrders();
 }
 
-// Chak 5 segond, tcheke si gen nouvo kòmand si w online
-setInterval(() => { if(isOnline) fetchOrders(); }, 5000);
-if(isOnline) fetchOrders();
+async function fetchMyOrders() {
+    const res = await fetch('/api/driver/my-orders/' + driver.id); const orders = await res.json();
+    if(orders.length === 0) { document.getElementById('my-orders').innerHTML = '<p style="text-align:center;color:#8b949e;">Ou poko aksepte okenn kòmand.</p>'; return; }
+    
+    document.getElementById('my-orders').innerHTML = orders.map(o => `
+        <div class="order-card">
+            <strong>Kòmand #${o.id} - ${o.customer_name}</strong><br>
+            <span style="color:#8b949e;"><i class="fa-solid fa-phone"></i> Kliyan: ${o.customer_phone}</span><br>
+            <span style="color:#8b949e;"><i class="fa-solid fa-location-dot"></i> ${o.customer_address}</span><br>
+            <strong style="color:#d4a017;">Total: ${o.total} GDS</strong>
+            <a href="https://wa.me/${o.customer_phone}" target="_blank" class="btn-wa"><i class="fa-brands fa-whatsapp"></i> Rele/WhatsApp Kliyan an</a>
+        </div>
+    `).join('');
+}
+
+setInterval(() => { if(isOnline) fetchAvailableOrders(); }, 5000);
+if(isOnline) { fetchAvailableOrders(); fetchMyOrders(); }
 </script>
 </body></html>
