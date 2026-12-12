@@ -23,6 +23,25 @@ const supabase = createClient(
 
 const JWT_SECRET = 'OgsunSecret2026!';
 const upload = multer({ storage: multer.memoryStorage() });
+const crypto = require('crypto');
+const FREE_DELIVERY_OVER = 2500, DELIVERY_PRICE = 200;
+const orderKey = id => crypto.createHmac('sha256', JWT_SECRET).update('order:' + id).digest('hex').slice(0, 24);
+const waNumber = p => { const d = String(p || '').replace(/D/g, ''); return d.length === 8 ? '509' + d : d; };
+const userOf = req => { try { return jwt.verify(String(req.headers.authorization || '').replace('Bearer ', ''), JWT_SECRET); } catch (e) { return null; } };
+const auth = (...roles) => (req, res, next) => { const u = userOf(req); if (!u || !roles.includes(u.role)) return res.status(401).json({ error: 'Konekte ankò.' }); req.user = u; next(); };
+const safe = fn => async (req, res) => { try { await fn(req, res); } catch (e) { console.error(e); res.status(500).json({ error: e.message || 'Erè sèvè' }); } };
+const run = async q => { const { data, error } = await q; if (error) throw error; return data; };
+async function merchantsOf(items) {
+  const ids = (items || []).map(i => i.id);
+  const products = ids.length ? await run(supabase.from('products').select('*').in('id', ids)) : [];
+  const list = [];
+  for (const id of new Set(products.map(p => p.merchant_id).filter(Boolean))) {
+    const m = await run(supabase.from('merchants').select('*').eq('id', id).maybeSingle());
+    const p = products.find(x => x.merchant_id === id && x.merchant_phone);
+    list.push({ id, name: (m && m.name) || (p && p.merchant_name) || 'Machann', phone: waNumber((p && p.merchant_phone) || (m && m.phone)) });
+  }
+  return { products, list };
+}
 
 // ========== WEBHOOK ==========
 app.post('/api/webhook/sale', async (req, res) => {
@@ -49,27 +68,6 @@ app.post('/api/admin/login', (req, res) => {
   res.status(401).json({ error: 'Idantifyan pa bon' });
 });
 
-// ========== ZOUTI (OGSUN-PATCH) ==========
-const crypto = require('crypto');
-const FREE_DELIVERY_OVER = 2500, DELIVERY_PRICE = 200;
-const orderKey = id => crypto.createHmac('sha256', JWT_SECRET).update('order:' + id).digest('hex').slice(0, 24);
-const waNumber = p => { const d = String(p || '').replace(/\D/g, ''); return d.length === 8 ? '509' + d : d; };
-const userOf = req => { try { return jwt.verify(String(req.headers.authorization || '').replace('Bearer ', ''), JWT_SECRET); } catch (e) { return null; } };
-const auth = (...roles) => (req, res, next) => { const u = userOf(req); if (!u || !roles.includes(u.role)) return res.status(401).json({ error: 'Konekte ankò.' }); req.user = u; next(); };
-const safe = fn => async (req, res) => { try { await fn(req, res); } catch (e) { console.error(e); res.status(500).json({ error: e.message || 'Erè sèvè' }); } };
-const run = async q => { const { data, error } = await q; if (error) throw error; return data; };
-async function merchantsOf(items) {
-  const ids = (items || []).map(i => i.id);
-  const products = ids.length ? await run(supabase.from('products').select('*').in('id', ids)) : [];
-  const list = [];
-  for (const id of new Set(products.map(p => p.merchant_id).filter(Boolean))) {
-    const m = await run(supabase.from('merchants').select('*').eq('id', id).maybeSingle());
-    const p = products.find(x => x.merchant_id === id && x.merchant_phone);
-    list.push({ id, name: (m && m.name) || (p && p.merchant_name) || 'Machann', phone: waNumber((p && p.merchant_phone) || (m && m.phone)) });
-  }
-  return { products, list };
-}
-
 // ========== MACHANN ==========
 app.post('/api/merchant/register', async (req, res) => {
   const { name, email, phone, password, website_link } = req.body;
@@ -86,13 +84,21 @@ app.post('/api/merchant/login', async (req, res) => {
   res.json({ success: true, token: jwt.sign({ id: m.id, role: 'merchant' }, JWT_SECRET, { expiresIn: '24h' }), merchant: { ...m, password: undefined } });
 });
 
-// Machann wè kòmand ki pou li yo
+// GPS MACHANN LAN
+app.put('/api/merchant/location', auth('merchant', 'admin'), safe(async (req, res) => {
+  const { lat, lng } = req.body;
+  if (!lat || !lng) return res.status(400).json({ error: 'Lat ak lng obligatwa' });
+  await run(supabase.from('merchants').update({ latitude: lat, longitude: lng }).eq('id', req.user.id));
+  res.json({ success: true });
+}));
+
 app.get('/api/merchant/orders/:merchantId', auth('merchant', 'admin'), safe(async (req, res) => {
   if (req.user.role === 'merchant' && String(req.user.id) !== req.params.merchantId) return res.status(403).json({ error: 'Aksè refize' });
   res.json(await run(supabase.from('orders').select('*').eq('merchant_id', req.params.merchantId).order('id', { ascending: false })));
 }));
 
-app.post('/api/merchant/products', upload.single('image'), async (req, res) => {
+app.post('/api/merchant/products', auth('merchant', 'admin'), upload.single('image'), async (req, res) => {
+  if (req.user.role === 'merchant') req.body.merchant_id = req.user.id;
   try {
     let image_url = 'logo.png';
     if (req.file) {
@@ -150,8 +156,6 @@ app.get('/api/driver/my-orders/:driverId', auth('driver'), safe(async (req, res)
   res.json(await run(supabase.from('orders').select('*').eq('driver_id', req.user.id).order('id', { ascending: false })));
 }));
 
-
-// ========== GPS LIVRÈ (POU L PATAJE KOTE L YE A) ==========
 app.put('/api/driver/location', auth('driver'), safe(async (req, res) => {
   const { lat, lng, order_id } = req.body;
   if (!lat || !lng || !order_id) return res.status(400).json({ error: 'Lat, lng ak order_id obligatwa' });
@@ -162,8 +166,6 @@ app.put('/api/driver/location', auth('driver'), safe(async (req, res) => {
   }).eq('id', order_id).eq('driver_id', req.user.id));
   res.json({ success: true });
 }));
-
-
 
 // ========== KÒMAND ==========
 app.post('/api/order', safe(async (req, res) => {
@@ -196,6 +198,34 @@ app.post('/api/order', safe(async (req, res) => {
   }]).select());
   const id = data[0].id;
   res.json({ success: true, order_id: id, orders: [{ id, key: orderKey(id) }] });
+}));
+
+// WOUT POU SWIV KÒMAND (KLIYAN, MACHANN AK LIVRÈ)
+app.get('/api/order/:orderId/tracking', safe(async (req, res) => {
+  const { orderId } = req.params;
+  const o = await run(supabase.from('orders').select('*').eq('id', orderId).maybeSingle());
+  if (!o) return res.status(404).json({ error: 'Kòmand pa jwenn' });
+
+  let merchant = null;
+  if (o.merchant_id) {
+    merchant = await run(supabase.from('merchants').select('*').eq('id', o.merchant_id).maybeSingle());
+  }
+  
+  res.json({
+    id: o.id,
+    status: o.status,
+    delivery_status: o.delivery_status,
+    customer_lat: o.customer_lat,
+    customer_lng: o.customer_lng,
+    driver_lat: o.driver_lat,
+    driver_lng: o.driver_lng,
+    driver_last_update: o.driver_last_update,
+    customer_name: o.customer_name,
+    customer_address: o.customer_address,
+    merchant_lat: merchant ? merchant.latitude : null,
+    merchant_lng: merchant ? merchant.longitude : null,
+    merchant_name: merchant ? merchant.name : null
+  });
 }));
 
 app.get('/api/order/:orderId', safe(async (req, res) => {
@@ -269,4 +299,21 @@ app.use('/admin', express.static(path.join(__dirname, 'admin')));
 app.use('/merchant', express.static(path.join(__dirname, 'merchant')));
 app.use('/driver', express.static(path.join(__dirname, 'driver')));
 
-app.listen(process.env.PORT || 8000, '0.0.0.0', () => console.log('🌴 OGSUN MARKETPLACE (UberEats) sou pò ' + (process.env.PORT || 8000)));
+app.listen(process.env.PORT || 8000, '0.0.0.0', () => console.log('🌴 OGSUN MARKETPLACE (GPS 3-Pati) sou pò ' + (process.env.PORT || 8000)));
+
+// WOUT POU METE AJOU PROFIL (Non, Deskripsyon, Lyen)
+app.put('/api/merchant/profile', auth('merchant', 'admin'), safe(async (req, res) => {
+  const { name, description, website_link } = req.body;
+  await run(supabase.from('merchants').update({ name, description, website_link }).eq('id', req.user.id));
+  res.json({ success: true });
+}));
+
+// WOUT POU UPLOAD FOTO PWOFIL
+app.post('/api/merchant/upload-profile', auth('merchant', 'admin'), upload.single('avatar'), safe(async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Pa gen fichye' });
+  const fileName = 'avatar_' + req.user.id + path.extname(req.file.originalname);
+  await supabase.storage.from('product-images').upload(fileName, req.file.buffer, { contentType: req.file.mimetype, upsert: true });
+  const { data } = supabase.storage.from('product-images').getPublicUrl(fileName);
+  await run(supabase.from('merchants').update({ avatar_url: data.publicUrl }).eq('id', req.user.id));
+  res.json({ success: true, avatar_url: data.publicUrl });
+}));

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Swivi Kòmand - OGSUN</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="shop.css">
+    <style>
+        body { background: #0d1117; color: white; padding-bottom: 20px; }
+        .map-container { position: relative; height: 60vh; width: 100%; }
+        #map { height: 100%; width: 100%; z-index: 1; }
+        .info-panel { background: #161b22; padding: 20px; border-radius: 20px 20px 0 0; margin-top: -20px; position: relative; z-index: 2; box-shadow: 0 -4px 15px rgba(0,0,0,0.5); }
+        .status-badge { display: inline-block; padding: 5px 15px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; }
+        .status-confirmed { background: rgba(0,212,148,0.2); color: #00d494; }
+        .status-accepted { background: rgba(212,160,23,0.2); color: #d4a017; }
+        .status-pending { background: rgba(239,68,68,0.2); color: #ef4444; }
+        .legend { display: flex; gap: 15px; margin-top: 15px; font-size: 0.85rem; flex-wrap: wrap; }
+        .legend span { display: flex; align-items: center; gap: 5px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+        .dot-shop { background: #d4a017; }
+        .dot-home { background: #00d494; }
+        .dot-driver { background: #3b82f6; }
+    </style>
+</head>
+<body>
+<header class="top">
+    <div class="top-row">
+        <a href="index.html" class="icon-btn"><i class="fa-solid fa-arrow-left"></i></a>
+        <span class="brand">Swivi Kòmand</span>
+        <span></span>
+    </div>
+</header>
+
+<div class="map-container">
+    <div id="map"></div>
+</div>
+
+<div class="info-panel">
+    <h2 style="color: #d4a017; margin-bottom: 5px;">Kòmand #<span id="order-id">...</span></h2>
+    <div id="order-status" class="status-badge status-pending">Chajman...</div>
+    
+    <p style="color: #8b949e; margin-bottom: 10px;"><i class="fa-solid fa-location-dot"></i> <span id="customer-address">...</span></p>
+    
+    <div class="legend">
+        <span><span class="dot dot-shop"></span> Boutik Machann</span>
+        <span><span class="dot dot-home"></span> Kote Kliyan</span>
+        <span><span class="dot dot-driver"></span> Livrè</span>
+    </div>
+</div>
+
+<script>
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get('id');
+    if (!orderId) { window.location.href = 'index.html'; }
+
+    $('order-id').textContent = orderId;
+
+    let map, customerMarker, driverMarker, merchantMarker;
+    let trackingInterval;
+
+    function initMap(lat, lng) {
+        if (!map) {
+            map = L.map('map').setView([lat, lng], 14);
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+        }
+    }
+
+    function createIcon(icon, color) {
+        return L.divIcon({ 
+            className: 'custom-icon', 
+            html: `<i class="fa-solid ${icon}" style="color:${color}; font-size:22px; text-shadow: 0 0 5px #000;"></i>`, 
+            iconSize: [24, 24], 
+            iconAnchor: [12, 12] 
+        });
+    }
+
+    async function fetchTracking() {
+        try {
+            const res = await fetch('/api/order/' + orderId + '/tracking');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error);
+
+            let statusText = 'Ap tann konfimasyon';
+            let statusClass = 'status-pending';
+            if (data.status === 'confirmed') { statusText = 'Konfime ✅'; statusClass = 'status-confirmed'; }
+            if (data.delivery_status === 'accepted') { statusText = 'Livrè a sou wout la 🏍️'; statusClass = 'status-accepted'; }
+            
+            $('order-status').textContent = statusText;
+            $('order-status').className = 'status-badge ' + statusClass;
+            $('customer-address').textContent = data.customer_address || 'Adrès pa disponib';
+
+            const points = [];
+
+            if (data.customer_lat && data.customer_lng) {
+                initMap(data.customer_lat, data.customer_lng);
+                points.push([data.customer_lat, data.customer_lng]);
+                
+                if (!customerMarker) {
+                    customerMarker = L.marker([data.customer_lat, data.customer_lng], {icon: createIcon('fa-house', '#00d494')}).addTo(map).bindPopup('Kote Kliyan');
+                }
+            }
+
+            if (data.merchant_lat && data.merchant_lng) {
+                points.push([data.merchant_lat, data.merchant_lng]);
+                if (!merchantMarker) {
+                    merchantMarker = L.marker([data.merchant_lat, data.merchant_lng], {icon: createIcon('fa-store', '#d4a017')}).addTo(map).bindPopup('Boutik ' + (data.merchant_name || 'Machann'));
+                }
+            }
+
+            if (data.driver_lat && data.driver_lng) {
+                points.push([data.driver_lat, data.driver_lng]);
+                if (!driverMarker) {
+                    driverMarker = L.marker([data.driver_lat, data.driver_lng], {icon: createIcon('fa-motorcycle', '#3b82f6')}).addTo(map).bindPopup('Livrè');
+                } else {
+                    driverMarker.setLatLng([data.driver_lat, data.driver_lng]);
+                }
+            }
+
+            if (points.length > 1) {
+                const bounds = L.latLngBounds(points);
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
+    fetchTracking();
+    trackingInterval = setInterval(fetchTracking, 5000);
+</script>
+</body>
+</html>
