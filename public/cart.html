@@ -5,17 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Panier - OGSUN</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Leaflet CSS pou kat la -->
+    <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="stylesheet" href="toast.css">
     <script src="toast.js" defer></script>
     <style>
+        :root { --gold: #d4a017; }
+        * { box-sizing: border-box; }
         body { background: #0d1117; color: white; font-family: sans-serif; margin: 0; padding-bottom: 80px; }
         .container { padding: 20px; max-width: 600px; margin: auto; }
         .cart-item { background: #161b22; border: 1px solid #30363d; border-radius: 15px; padding: 15px; margin-bottom: 15px; display: flex; align-items: center; gap: 15px; }
         .cart-item img { width: 70px; height: 70px; border-radius: 10px; object-fit: cover; }
-        .cart-info { flex: 1; }
+        .cart-info { flex: 1; min-width: 0; }
+        .qty { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+        .qty button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: white; cursor: pointer; }
+        .qty .remove { color: #ef4444; }
+        button:disabled { opacity: .6; }
         .cart-info h3 { margin: 0 0 5px 0; font-size: 1rem; color: white; }
         .cart-info p { margin: 0; color: #8b949e; font-size: 0.9rem; }
         .price { color: var(--gold); font-weight: bold; }
@@ -26,7 +32,10 @@
         .form-group { margin-bottom: 15px; }
         .form-group label { display: block; color: #8b949e; margin-bottom: 5px; font-size: 0.9rem; }
         .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; color: white; font-family: inherit; }
-        #map { height: 200px; width: 100%; border-radius: 10px; margin-top: 10px; border: 1px solid #30363d; z-index: 1; }
+        
+        /* KAT LA */
+        #map { height: 200px; width: 100%; border-radius: 10px; margin-top: 10px; border: 1px solid #30363d; z-index: 1; background: #0d1117; }
+        
         .btn-whatsapp { width: 100%; padding: 15px; background: #25d366; color: black; font-weight: bold; border: none; border-radius: 10px; font-size: 1.1rem; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; }
         .btn-location { background: #d4a017; color: black; border: none; padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
         .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #161b22; border-top: 1px solid #30363d; display: flex; justify-content: space-around; padding: 10px 0; z-index: 1000; }
@@ -44,14 +53,14 @@
     <div id="checkout-form" class="checkout-form" style="display:none;">
         <h3 style="color:#00d494; margin-top:0;"><i class="fa-solid fa-user"></i> Enfòmasyon Kliyan</h3>
         
-        <div class="form-group"><label>Non Konplè</label><input type="text" id="customer-name" placeholder="Antre non w..."></div>
-        <div class="form-group"><label>Nimewo WhatsApp</label><input type="text" id="customer-phone" placeholder="Ekzanp: 32924776"></div>
-        <div class="form-group"><label>Adrès Livrezon</label><textarea id="customer-address" rows="2" placeholder="Antre adrès ou..."></textarea></div>
+        <div class="form-group"><label>Non Konplè</label><input type="text" id="customer-name" autocomplete="name" maxlength="80" placeholder="Antre non w..."></div>
+        <div class="form-group"><label>Nimewo WhatsApp</label><input type="tel" id="customer-phone" autocomplete="tel" maxlength="30" placeholder="Ekzanp: 32924776"></div>
+        <div class="form-group"><label>Adrès Livrezon</label><textarea id="customer-address" rows="2" maxlength="300" placeholder="Antre adrès ou..."></textarea></div>
         
-        <!-- KAT POU PATAJE LOKALIZASYON -->
+        <!-- KAT LA -->
         <div class="form-group">
             <label><i class="fa-solid fa-map-location-dot"></i> Pataje Kote w ye a (Klik la)</label>
-            <button class="btn-location" onclick="shareLocation()"><i class="fa-solid fa-location-crosshairs"></i> Jwenn Kote m ye a</button>
+            <button type="button" class="btn-location" onclick="shareLocation()"><i class="fa-solid fa-location-crosshairs"></i> Jwenn Kote m ye a</button>
             <div id="map"></div>
             <p id="location-status" style="color:#8b949e; font-size:0.8rem; margin-top:5px; text-align:center;"></p>
         </div>
@@ -65,7 +74,7 @@
             </select>
         </div>
         
-        <button id="send-order" class="btn-whatsapp"><i class="fa-brands fa-whatsapp"></i> Voye Kòmand sou WhatsApp</button>
+        <button id="send-order" class="btn-whatsapp"><i class="fa-solid fa-bag-shopping"></i> Pase Kòmand</button>
     </div>
 </div>
 
@@ -76,90 +85,180 @@
 </nav>
 
 <script>
-let cart = JSON.parse(localStorage.getItem('ogsun_cart')) || [];
-let customerLat = null, customerLng = null;
-let map, marker;
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function read(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
+function toast(type, msg) { if (window.Toast) Toast[type](msg); else alert(msg); }
 
-// Inisyalize Kat la
-map = L.map('map').setView([18.9712, -72.2852], 7); // Sant Ayiti
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
-setTimeout(() => map.invalidateSize(), 500); // Pou l parèt byen
+let cart = read('ogsun_cart', []);
+if (!Array.isArray(cart)) cart = [];
+cart.forEach(i => i.quantity = Math.max(1, parseInt(i.quantity || i.qty, 10) || 1));
+
+let customerLat = null, customerLng = null;
+let map = null, marker = null;
+let config = null;          // frè livrezon sèvè a (si wout /api/config la egziste)
+let totals = { total: 0, deliveryFee: 0, grandTotal: 0 };
+
+// ===== KAT LA =====
+function setStatus(msg, color) {
+    $('location-status').textContent = msg;
+    $('location-status').style.color = color || '#8b949e';
+}
+
+function setPosition(lat, lng, zoom) {
+    customerLat = lat; customerLng = lng;
+    setStatus('✅ Kote w ye a anrejistre. Ou ka deplase pwen an.', '#00d494');
+    if (!map) return;
+    if (!marker) {
+        marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+        marker.on('dragend', () => { const p = marker.getLatLng(); setPosition(p.lat, p.lng); });
+    } else marker.setLatLng([lat, lng]);
+    if (zoom) map.setView([lat, lng], zoom);
+}
+
+// Kat la dwe kreye sèlman lè fòm nan vizib, sinon li parèt gri
+function initMap() {
+    if (map) return;
+    if (!window.L) { $('map').textContent = 'Kat la pa chaje. Bouton GPS la ap mache toujou.'; return; }
+    map = L.map('map').setView([18.9712, -72.2852], 7); // Sant Ayiti
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    map.on('click', e => setPosition(e.latlng.lat, e.latlng.lng));
+    setTimeout(() => map.invalidateSize(), 300);
+}
 
 function shareLocation() {
-    if (!navigator.geolocation) { alert('GPS pa sipòte sou navigatè sa a.'); return; }
-    
-    document.getElementById('location-status').textContent = "K ap chèche kote w ye a...";
-    
+    if (!navigator.geolocation) return setStatus('❌ GPS pa sipòte. Peze sou kat la.', '#ef4444');
+    setStatus('K ap chèche kote w ye a...');
     navigator.geolocation.getCurrentPosition(
-        (position) => {
-            customerLat = position.coords.latitude;
-            customerLng = position.coords.longitude;
-            
-            if (marker) map.removeLayer(marker);
-            marker = L.marker([customerLat, customerLng]).addTo(map);
-            map.setView([customerLat, customerLng], 16);
-            
-            document.getElementById('location-status').textContent = "✅ Kote w ye a jwenn!";
-            document.getElementById('location-status').style.color = "#00d494";
-        },
-        (error) => {
-            document.getElementById('location-status').textContent = "❌ Pa ka jwenn kote w. Tanpri aktive GPS la.";
-            document.getElementById('location-status').style.color = "#ef4444";
-        }
+        p => setPosition(p.coords.latitude, p.coords.longitude, 16),
+        () => setStatus('❌ Pa ka jwenn kote w. Aktive GPS la oswa peze sou kat la.', '#ef4444'),
+        { enableHighAccuracy: true, timeout: 15000 }
     );
 }
 
-function renderCart() {
-    const container = document.getElementById('cart-items');
-    if (cart.length === 0) {
-        container.innerHTML = '<p style="text-align:center;">Panier ou vid.</p>';
-        document.getElementById('checkout-form').style.display = 'none';
-        return;
+// ===== PANIER =====
+function deliveryFor(total) {
+    if (config) {
+        const shops = new Set(cart.map(i => i.merchant_id ?? i.merchant_name ?? ''));
+        return config.delivery_fee * shops.size;
     }
-    document.getElementById('checkout-form').style.display = 'block';
-    let total = 0;
-    container.innerHTML = cart.map(item => {
-        const sub = item.price * item.quantity;
-        total += sub;
-        return `<div class="cart-item"><img src="${item.image_url || 'logo.png'}"><div class="cart-info"><h3>${item.name}</h3><p>${item.quantity} x ${item.price} GDS</p></div><strong class="price">${sub} GDS</strong></div>`;
-    }).join('');
-    
-    const deliveryFee = total > 2500 ? 0 : 200;
-    document.getElementById('cart-summary').innerHTML = `<div class="summary-box"><div class="summary-row"><span>Sou-total</span><span>${total} GDS</span></div><div class="summary-row"><span>Livrezon</span><span>${deliveryFee} GDS</span></div><div class="summary-total"><span>Total</span><span>${total + deliveryFee} GDS</span></div></div>`;
-    window._totals = { total, deliveryFee, grandTotal: total + deliveryFee };
+    return total > 2500 ? 0 : 200;
 }
 
-renderCart();
+function renderCart() {
+    localStorage.setItem('ogsun_cart', JSON.stringify(cart));
+    if (cart.length === 0) {
+        $('cart-items').innerHTML = '<p style="text-align:center;">Panier ou vid.</p>';
+        $('cart-summary').innerHTML = '';
+        $('checkout-form').style.display = 'none';
+        return;
+    }
+    $('checkout-form').style.display = 'block';
+    let total = 0;
+    $('cart-items').innerHTML = cart.map((item, n) => {
+        const sub = Number(item.price) * item.quantity;
+        total += sub;
+        return `<div class="cart-item">
+            <img src="${esc(item.image_url || 'logo.png')}" alt="">
+            <div class="cart-info">
+                <h3>${esc(item.name)}</h3>
+                <p>${esc(item.price)} GDS</p>
+                <div class="qty">
+                    <button type="button" data-n="${n}" data-act="-1" aria-label="Retire youn">−</button>
+                    <span>${item.quantity}</span>
+                    <button type="button" data-n="${n}" data-act="1" aria-label="Ajoute youn">+</button>
+                    <button type="button" class="remove" data-n="${n}" data-act="x" aria-label="Efase"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            </div>
+            <strong class="price">${sub} GDS</strong>
+        </div>`;
+    }).join('');
 
-document.getElementById('send-order').addEventListener('click', async () => {
-    const name = document.getElementById('customer-name').value;
-    const phone = document.getElementById('customer-phone').value;
-    const address = document.getElementById('customer-address').value;
-    
-    if (!name || !phone) { alert('Ranpli non ak telefòn!'); return; }
-    if (!customerLat || !customerLng) { alert('Tanpri klike sou "Jwenn Kote m ye a" pou w pataje kote w ye a.'); return; }
-    
-    const { grandTotal, deliveryFee } = window._totals;
-    
+    const deliveryFee = deliveryFor(total);
+    totals = { total, deliveryFee, grandTotal: total + deliveryFee };
+    $('cart-summary').innerHTML = `<div class="summary-box">
+        <div class="summary-row"><span>Sou-total</span><span>${total} GDS</span></div>
+        <div class="summary-row"><span>Livrezon</span><span>${deliveryFee} GDS</span></div>
+        <div class="summary-total"><span>Total</span><span>${totals.grandTotal} GDS</span></div>
+    </div>`;
+    initMap();
+}
+
+$('cart-items').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const n = Number(b.dataset.n);
+    if (b.dataset.act === 'x') cart.splice(n, 1);
+    else cart[n].quantity = Math.min(99, Math.max(1, cart[n].quantity + Number(b.dataset.act)));
+    renderCart();
+});
+
+// Mete pri ak machann yo ajou ak sa ki nan sèvè a
+async function getJson(url) {
+    try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; }
+}
+async function refresh() {
+    const [cfg, products] = await Promise.all([getJson('/api/config'), getJson('/api/products')]);
+    if (cfg && Number.isFinite(cfg.delivery_fee)) config = cfg;
+    if (Array.isArray(products)) cart.forEach(item => {
+        const p = products.find(x => String(x.id) === String(item.id));
+        if (p) Object.assign(item, { name: p.name, price: p.price, merchant_name: p.merchant_name });
+    });
+    renderCart();
+}
+
+// Kenbe enfòmasyon kliyan an pou pwochen fwa
+const saved = read('ogsun_customer', {});
+['name', 'phone', 'address'].forEach(k => $('customer-' + k).value = saved[k] || '');
+
+renderCart();
+refresh();
+
+// ===== VOYE KÒMAND =====
+$('send-order').addEventListener('click', async () => {
+    const name = $('customer-name').value.trim();
+    const phone = $('customer-phone').value.trim();
+    const address = $('customer-address').value.trim();
+
+    if (!name || !address) return toast('error', 'Ranpli non ak adrès!');
+    if (phone.replace(/\D/g, '').length < 8) return toast('error', 'Nimewo WhatsApp la pa bon.');
+    if (customerLat === null) return toast('error', 'Pataje kote w ye a oswa peze sou kat la.');
+
+    const button = $('send-order');
+    button.disabled = true; // anpeche 2 kòmand si kliyan an peze 2 fwa
+
     try {
         const res = await fetch('/api/order', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 customer_name: name, customer_phone: phone, customer_address: address,
-                items: cart, total: grandTotal, delivery_fee: deliveryFee,
+                items: cart.map(i => ({ ...i, qty: i.quantity })),
+                total: totals.grandTotal, delivery_fee: totals.deliveryFee,
+                payment_method: $('payment-method').value,
                 customer_lat: customerLat, customer_lng: customerLng
             })
         });
-        
-        const data = await res.json();
-        localStorage.setItem('last_order_id', data.order_id);
-        localStorage.setItem('last_order_total', grandTotal);
+        const data = await res.json().catch(() => ({}));
+        const orders = data.orders || (data.order_id ? [{ id: data.order_id }] : []);
+        // Panyen an efase SÈLMAN si sèvè a konfime li anrejistre kòmand lan
+        if (!res.ok || !orders.length) throw new Error(data.error || 'Kòmand lan pa pase. Eseye ankò.');
+
+        localStorage.setItem('last_order_id', orders[0].id);
+        localStorage.setItem('last_order_total', totals.grandTotal);
         localStorage.setItem('last_customer_name', name);
+        localStorage.setItem('ogsun_customer', JSON.stringify({ name, phone, address }));
         localStorage.removeItem('ogsun_cart');
-        
-        Toast.success('Kòmand voye! K ap redirije...');
-        setTimeout(() => window.location.href = 'order-success.html', 1500);
-    } catch(e) { Toast.error('Erè koneksyon!'); }
+
+        const query = orders[0].key ? '?o=' + orders.map(o => o.id + '.' + o.key).join(',') : '';
+        toast('success', 'Kòmand voye! K ap redirije...');
+        setTimeout(() => window.location.href = 'order-success.html' + query, 1500);
+    } catch (e) {
+        toast('error', e instanceof TypeError ? 'Erè koneksyon!' : e.message);
+        button.disabled = false;
+    }
 });
 </script>
 </body>
