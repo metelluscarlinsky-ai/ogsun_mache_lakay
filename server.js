@@ -150,6 +150,21 @@ app.get('/api/driver/my-orders/:driverId', auth('driver'), safe(async (req, res)
   res.json(await run(supabase.from('orders').select('*').eq('driver_id', req.user.id).order('id', { ascending: false })));
 }));
 
+
+// ========== GPS LIVRÈ (POU L PATAJE KOTE L YE A) ==========
+app.put('/api/driver/location', auth('driver'), safe(async (req, res) => {
+  const { lat, lng, order_id } = req.body;
+  if (!lat || !lng || !order_id) return res.status(400).json({ error: 'Lat, lng ak order_id obligatwa' });
+  await run(supabase.from('orders').update({
+    driver_lat: lat,
+    driver_lng: lng,
+    driver_last_update: new Date().toISOString()
+  }).eq('id', order_id).eq('driver_id', req.user.id));
+  res.json({ success: true });
+}));
+
+
+
 // ========== KÒMAND ==========
 app.post('/api/order', safe(async (req, res) => {
   const b = req.body;
