@@ -25,6 +25,11 @@ input,select{width:100%;padding:13px;margin-top:4px;border-radius:10px;backgroun
 <div class="container">
 <div class="header"><div><strong id="shopName">Boutik</strong><br><small id="shopId">ID: </small></div><a href="login.html" class="out" id="logout"><i class="fa-solid fa-right-from-bracket"></i> Sòti</a></div>
 <a class="btn go" style="margin:0 0 12px" href="orders.html"><i class="fa-solid fa-box"></i> Gade Kòmand Mwen</a>
+
+<button id="shareShopLocationBtn" style="width:100%;background:#d4a017;color:black;border:none;padding:12px;border-radius:8px;font-weight:bold;cursor:pointer;margin-bottom:10px;">
+    <i class="fa-solid fa-location-crosshairs"></i> Pataje Kote Boutik Mwen
+</button>
+
 <div class="card"><h3><i class="fa-solid fa-plus"></i> Ajoute Pwodui</h3>
 <form id="addForm">
   <label for="pName">Non Pwodui</label><input type="text" id="pName" required>
@@ -46,6 +51,24 @@ if (!token) location.href = 'login.html';
 $('shopName').textContent = merchant.name || 'Boutik';
 $('shopId').textContent = 'ID: ' + (merchant.id || '');
 $('logout').onclick = () => { localStorage.removeItem('merchant_token'); localStorage.removeItem('merchant_data'); };
+
+// Bouton pou pataje kote boutik la
+document.getElementById('shareShopLocationBtn').onclick = async () => {
+    if (!navigator.geolocation) return alert('GPS pa sipòte.');
+    const btn = document.getElementById('shareShopLocationBtn');
+    btn.textContent = '⏳ K ap chèche kote boutik la...';
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+        try {
+            await fetch('/api/merchant/location', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+            });
+            btn.textContent = '✅ Kote boutik la anrejistre!';
+            btn.style.background = '#00d494';
+        } catch (e) { alert('Erè: ' + e.message); btn.textContent = '📍 Pataje Kote Boutik Mwen'; }
+    }, () => { alert('Pa ka jwenn GPS.'); btn.textContent = '📍 Pataje Kote Boutik Mwen'; });
+};
 
 async function loadMyProducts() {
   try {
