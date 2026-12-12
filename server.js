@@ -106,9 +106,9 @@ app.put('/api/driver/status', async (req, res) => {
     res.json({ success: true });
 });
 
-// Livrè wè kòmand ki pa gen livrè
+// Livrè wè kòmand ki DISPONIB (pa gen driver_id, status pa pending, epi delivery_status pa accepted)
 app.get('/api/driver/available-orders', async (req, res) => {
-    const { data } = await supabase.from('orders').select('*').is('driver_id', null).eq('status', 'pending').order('id', { ascending: true });
+    const { data } = await supabase.from('orders').select('*').is('driver_id', null).eq('status', 'confirmed').order('id', { ascending: true });
     res.json(data || []);
 });
 
@@ -119,41 +119,58 @@ app.put('/api/driver/accept/:orderId', async (req, res) => {
     res.json({ success: true });
 });
 
-// Livrè wè kòmand li aksepte yo
 app.get('/api/driver/my-orders/:driverId', async (req, res) => {
     const { data } = await supabase.from('orders').select('*').eq('driver_id', req.params.driverId).order('id', { ascending: false });
     res.json(data || []);
 });
 
-// ========== KÒMAND (AK LYEN MACHANN) ==========
+// ========== KÒMAND ==========
 app.post('/api/order', async (req, res) => {
   try {
     const refCode = req.query.ref || req.cookies.affiliate_ref;
     const totalAmount = parseFloat(req.body.total);
     const platformFee = totalAmount * 0.05; 
-    
-    // Nou jwenn machann lan ki posede premye pwodui a
-    let merchant_id = null, merchant_name = null, merchant_phone = null;
-    if (req.body.items && req.body.items.length > 0) {
-        const pId = req.body.items[0].id;
-        const { data: prod } = await supabase.from('products').select('*').eq('id', pId).single();
-        if (prod && prod.merchant_id) {
-            merchant_id = prod.merchant_id;
-            merchant_name = prod.merchant_name;
-            merchant_phone = prod.merchant_phone;
-        }
-    }
 
     const { data, error } = await supabase.from('orders').insert([{
         customer_name: req.body.customer_name, customer_phone: req.body.customer_phone, customer_address: req.body.customer_address,
-        items: req.body.items, total: totalAmount, delivery_fee: req.body.delivery_fee, platform_fee: platformFee,
-        merchant_id, merchant_name, merchant_phone,
+        items: req.body.items, total: totalAmount, delivery_fee: req.body.delivery_fee, platform_fee: platformFee, customer_lat: req.body.customer_lat, customer_lng: req.body.customer_lng,
         affiliate_code: refCode || null, status: 'pending', delivery_status: 'pending', created_at: new Date().toISOString()
     }]).select();
 
     if (error) throw error;
     res.json({ success: true, order_id: data[0].id });
   } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// KONFIME KÒMAND LAN (Rele soti nan order-success.html)
+app.put('/api/order/confirm/:orderId', async (req, res) => {
+    try {
+        // 1. Nou jwenn kòmand lan
+        const { data: order } = await supabase.from('orders').select('*').eq('id', req.params.orderId).single();
+        if (!order) return res.status(404).json({ error: 'Kòmand pa jwenn' });
+
+        // 2. Nou jwenn machann lan ki posede premye pwodui a
+        let merchant_id = null, merchant_name = null, merchant_phone = null;
+        if (order.items && order.items.length > 0) {
+            const pId = order.items[0].id;
+            const { data: prod } = await supabase.from('products').select('*').eq('id', pId).single();
+            if (prod && prod.merchant_id) {
+                merchant_id = prod.merchant_id;
+                merchant_name = prod.merchant_name;
+                merchant_phone = prod.merchant_phone;
+            }
+        }
+
+        // 3. Nou mete kòmand lan kòm "confirmed" epi nou ba li machann lan
+        await supabase.from('orders').update({ 
+            status: 'confirmed', 
+            merchant_id, 
+            merchant_name, 
+            merchant_phone 
+        }).eq('id', req.params.orderId);
+
+        res.json({ success: true, merchant_phone });
+    } catch(e) { res.status(500).json({ error: e.message }); }
 });
 
 // ========== LÒT API ==========

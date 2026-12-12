@@ -37,34 +37,33 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', () => {
-    // Nou pran kòd afilye a ak total kòmand lan
+document.addEventListener('DOMContentLoaded', async () => {
+    const orderId = localStorage.getItem('last_order_id');
     const refCode = localStorage.getItem('ogsun_affiliate_ref');
-    const savedTotal = localStorage.getItem('last_order_total') || 1500;
-    const savedName = localStorage.getItem('last_customer_name') || "Kliyan OGSUN";
 
-    if (refCode) {
-        // Nou voye bay pwòp sèvè w la (ki pral voye l bay Enterprise ak kle sekrè a)
-        fetch('/api/webhook/sale', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                referral_code: refCode,
-                customer_name: savedName,
-                amount: parseFloat(savedTotal)
-            })
-        })
-        .then(res => res.json())
-        .then(data => {
-            if(data.success) console.log("✅ Vant voye bay Enterprise ak siksè!");
-        })
-        .catch(err => console.error("❌ Erè rezo:", err));
+    if (orderId) {
+        // 1. Nou voye siyal la bay sèvè a pou konfime kòmand lan
+        try {
+            const res = await fetch('/api/order/confirm/' + orderId, { method: 'PUT' });
+            const data = await res.json();
+            
+            // 2. Si gen yon kòd afilye, nou voye webhook la tou
+            if (refCode) {
+                fetch('/api/webhook/sale', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        referral_code: refCode,
+                        customer_name: localStorage.getItem('last_customer_name') || 'Kliyan',
+                        amount: parseFloat(localStorage.getItem('last_order_total') || 0)
+                    })
+                });
+            }
+            localStorage.removeItem('last_order_id');
+        } catch(e) { console.log(e); }
     }
-    
-    // Netwaye panier a
     localStorage.removeItem('ogsun_cart');
 });
 </script>
-
 </body>
 </html>
