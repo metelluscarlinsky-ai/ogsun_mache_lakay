@@ -1,94 +1,93 @@
 <!DOCTYPE html>
 <html lang="ht">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panier - OGSUN</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <link rel="stylesheet" href="toast.css">
-    <script src="toast.js" defer></script>
-    <style>
-        :root { --gold: #d4a017; }
-        * { box-sizing: border-box; }
-        body { background: #0d1117; color: white; font-family: sans-serif; margin: 0; padding-bottom: 80px; }
-        .container { padding: 20px; max-width: 600px; margin: auto; }
-        .cart-item { background: #161b22; border: 1px solid #30363d; border-radius: 15px; padding: 15px; margin-bottom: 15px; display: flex; align-items: center; gap: 15px; }
-        .cart-item img { width: 70px; height: 70px; border-radius: 10px; object-fit: cover; }
-        .cart-info { flex: 1; min-width: 0; }
-        .qty { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-        .qty button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: white; cursor: pointer; }
-        .qty .remove { color: #ef4444; }
-        button:disabled { opacity: .6; }
-        .cart-info h3 { margin: 0 0 5px 0; font-size: 1rem; color: white; }
-        .cart-info p { margin: 0; color: #8b949e; font-size: 0.9rem; }
-        .price { color: var(--gold); font-weight: bold; }
-        .summary-box { background: #161b22; border: 1px solid #30363d; border-radius: 15px; padding: 20px; margin-bottom: 20px; }
-        .summary-row { display: flex; justify-content: space-between; margin-bottom: 10px; color: #ccc; }
-        .summary-total { display: flex; justify-content: space-between; font-size: 1.2rem; font-weight: bold; color: var(--gold); border-top: 1px solid #30363d; padding-top: 10px; }
-        .checkout-form { background: #161b22; border: 1px solid #30363d; border-radius: 15px; padding: 20px; }
-        .form-group { margin-bottom: 15px; }
-        .form-group label { display: block; color: #8b949e; margin-bottom: 5px; font-size: 0.9rem; }
-        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 12px; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; color: white; font-family: inherit; }
-        
-        /* KAT LA */
-        #map { height: 200px; width: 100%; border-radius: 10px; margin-top: 10px; border: 1px solid #30363d; z-index: 1; background: #0d1117; }
-        
-        .btn-whatsapp { width: 100%; padding: 15px; background: #25d366; color: black; font-weight: bold; border: none; border-radius: 10px; font-size: 1.1rem; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 20px; }
-        .btn-location { background: #d4a017; color: black; border: none; padding: 10px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
-        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #161b22; border-top: 1px solid #30363d; display: flex; justify-content: space-around; padding: 10px 0; z-index: 1000; }
-        .nav-item { display: flex; flex-direction: column; align-items: center; color: #8b949e; text-decoration: none; font-size: 0.7rem; gap: 4px; }
-        .nav-item.active, .nav-item:hover { color: #d4a017; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panier - OGSUN</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="shop.css">
+<link rel="stylesheet" href="toast.css">
+<script src="toast.js" defer></script>
+<style>
+body{padding-bottom:160px}
+.col{max-width:600px;margin:auto}
+.cart-item{display:flex;gap:12px}
+.cart-item img{width:92px;height:92px;border-radius:10px;object-fit:cover;background:#f6f6f6}
+.cart-info{flex:1;min-width:0}
+.cart-info h4{font-size:.95rem}
+.cart-info p{font-size:.8rem;color:var(--muted);margin:2px 0 4px}
+.cart-info strong{font-size:1.15rem}
+.qty{display:flex;align-items:center;gap:12px;margin-top:8px}
+.qty button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.05rem}
+.qty .remove{color:var(--red);margin-left:auto}
+.summary .row{display:flex;justify-content:space-between;padding:7px 0;font-size:1.05rem}
+.summary .total{border-top:2px dashed var(--line);margin-top:6px;padding-top:12px;font-size:1.6rem;font-weight:800;color:var(--green)}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-weight:600;font-size:.88rem;margin-bottom:5px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:13px;border:1px solid #b9bec5;border-radius:10px;font:inherit;background:#fff;color:var(--text)}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{outline:2px solid var(--green);border-color:transparent}
+#map{height:220px;border-radius:10px;margin-top:10px;border:1px solid var(--line);z-index:1}
+#paybar small{display:block;color:var(--muted)}
+#bar-total{font-size:1.2rem;white-space:nowrap}
+</style>
 </head>
 <body>
+<header class="top">
+  <div class="top-row">
+    <a class="icon-btn" href="index.html" aria-label="Retounen"><i class="fa-solid fa-arrow-left"></i></a>
+    <span class="brand">Kachèt</span>
+    <span class="icon-btn"><i class="fa-solid fa-cart-shopping"></i><span class="badge" id="count">0</span></span>
+  </div>
+</header>
 
-<div class="container">
-    <h2 style="color:#d4a017; text-align:center;">Panier Ou</h2>
-    <div id="cart-items"></div>
-    <div id="cart-summary"></div>
-    
-    <div id="checkout-form" class="checkout-form" style="display:none;">
-        <h3 style="color:#00d494; margin-top:0;"><i class="fa-solid fa-user"></i> Enfòmasyon Kliyan</h3>
-        
-        <div class="form-group"><label>Non Konplè</label><input type="text" id="customer-name" autocomplete="name" maxlength="80" placeholder="Antre non w..."></div>
-        <div class="form-group"><label>Nimewo WhatsApp</label><input type="tel" id="customer-phone" autocomplete="tel" maxlength="30" placeholder="Ekzanp: 32924776"></div>
-        <div class="form-group"><label>Adrès Livrezon</label><textarea id="customer-address" rows="2" maxlength="300" placeholder="Antre adrès ou..."></textarea></div>
-        
-        <!-- KAT LA -->
-        <div class="form-group">
-            <label><i class="fa-solid fa-map-location-dot"></i> Pataje Kote w ye a (Klik la)</label>
-            <button type="button" class="btn-location" onclick="shareLocation()"><i class="fa-solid fa-location-crosshairs"></i> Jwenn Kote m ye a</button>
-            <div id="map"></div>
-            <p id="location-status" style="color:#8b949e; font-size:0.8rem; margin-top:5px; text-align:center;"></p>
-        </div>
+<main class="col">
+  <div id="cart-items"></div>
+  <div id="cart-summary"></div>
 
-        <div class="form-group">
-            <label>Mètòd Peman</label>
-            <select id="payment-method">
-                <option value="cash">Lajan Kach</option>
-                <option value="moncash">Moncash</option>
-                <option value="natcash">Natcash</option>
-            </select>
-        </div>
-        
-        <button id="send-order" class="btn-whatsapp"><i class="fa-solid fa-bag-shopping"></i> Pase Kòmand</button>
-    </div>
+  <div id="checkout-form" style="display:none">
+    <section class="panel">
+      <h3><i class="fa-solid fa-user"></i> 1. Enfòmasyon Kliyan</h3>
+      <div class="form-group"><label for="customer-name">Non Konplè</label><input type="text" id="customer-name" autocomplete="name" maxlength="80" placeholder="Antre non w..."></div>
+      <div class="form-group"><label for="customer-phone">Nimewo WhatsApp</label><input type="tel" id="customer-phone" autocomplete="tel" maxlength="30" placeholder="Ekzanp: 32924776"></div>
+      <div class="form-group"><label for="customer-address">Adrès Livrezon</label><textarea id="customer-address" rows="2" maxlength="300" placeholder="Katye, ri, referans..."></textarea></div>
+    </section>
+    <section class="panel">
+      <h3><i class="fa-solid fa-map-location-dot"></i> 2. Kote pou livre a</h3>
+      <button type="button" class="btn green" style="width:100%" onclick="shareLocation()"><i class="fa-solid fa-location-crosshairs"></i> Pataje Kote m ye a</button>
+      <div id="map"></div>
+      <p id="location-status" style="font-size:.85rem;margin-top:6px;text-align:center"></p>
+    </section>
+    <section class="panel">
+      <h3><i class="fa-solid fa-wallet"></i> 3. Peman</h3>
+      <div class="form-group"><label for="payment-method">Mètòd Peman</label>
+        <select id="payment-method">
+          <option value="cash">Lajan Kach</option>
+          <option value="moncash">Moncash</option>
+          <option value="natcash">Natcash</option>
+        </select>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div class="sticky-bar" id="paybar" hidden>
+  <div><small>Total</small><strong id="bar-total"></strong></div>
+  <button id="send-order" class="btn"><i class="fa-solid fa-lock"></i> Pase Kòmand</button>
 </div>
 
 <nav class="bottom-nav">
-    <a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i><span>Akèy</span></a>
-    <a href="cart.html" class="nav-item active"><i class="fa-solid fa-cart-shopping"></i><span>Panier</span></a>
-    <a href="customer.html" class="nav-item"><i class="fa-solid fa-user"></i><span>Kont</span></a>
+  <a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i><span>Akèy</span></a>
+  <a href="cart.html" class="nav-item active"><i class="fa-solid fa-cart-shopping"></i><span>Panier</span></a>
+  <a href="customer.html" class="nav-item"><i class="fa-solid fa-user"></i><span>Kont</span></a>
 </nav>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function read(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } }
-function toast(type, msg) { if (window.Toast) Toast[type](msg); else alert(msg); }
+function toast(type, msg) { if (typeof Toast !== 'undefined') Toast[type](msg); else alert(msg); }
 
 let cart = read('ogsun_cart', []);
 if (!Array.isArray(cart)) cart = [];
@@ -96,7 +95,6 @@ cart.forEach(i => i.quantity = Math.max(1, parseInt(i.quantity || i.qty, 10) || 
 
 let customerLat = null, customerLng = null;
 let map = null, marker = null;
-let config = null;          // frè livrezon sèvè a (si wout /api/config la egziste)
 let totals = { total: 0, deliveryFee: 0, grandTotal: 0 };
 
 // ===== KAT LA =====
@@ -141,17 +139,16 @@ function shareLocation() {
 
 // ===== PANIER =====
 function deliveryFor(total) {
-    if (config) {
-        const shops = new Set(cart.map(i => i.merchant_id ?? i.merchant_name ?? ''));
-        return config.delivery_fee * shops.size;
-    }
     return total > 2500 ? 0 : 200;
 }
 
 function renderCart() {
     localStorage.setItem('ogsun_cart', JSON.stringify(cart));
+    const count = cart.reduce((s, i) => s + i.quantity, 0);
+    $('count').textContent = count;
+    $('paybar').hidden = !count;
     if (cart.length === 0) {
-        $('cart-items').innerHTML = '<p style="text-align:center;">Panier ou vid.</p>';
+        $('cart-items').innerHTML = '<div class="panel" style="text-align:center"><p style="margin-bottom:14px">Panier ou vid.</p><a class="btn" href="index.html">Kontinye achte</a></div>';
         $('cart-summary').innerHTML = '';
         $('checkout-form').style.display = 'none';
         return;
@@ -161,11 +158,12 @@ function renderCart() {
     $('cart-items').innerHTML = cart.map((item, n) => {
         const sub = Number(item.price) * item.quantity;
         total += sub;
-        return `<div class="cart-item">
-            <img src="${esc(item.image_url || 'logo.png')}" alt="">
+        return `<div class="panel cart-item">
+            <a href="product.html?id=${encodeURIComponent(item.id)}"><img src="${esc(item.image_url || 'logo.png')}" alt=""></a>
             <div class="cart-info">
-                <h3>${esc(item.name)}</h3>
-                <p>${esc(item.price)} GDS</p>
+                <h4>${esc(item.name)}</h4>
+                <p>${item.merchant_name ? 'Vandè: ' + esc(item.merchant_name) : ''}</p>
+                <strong>${sub} GDS</strong>
                 <div class="qty">
                     <button type="button" data-n="${n}" data-act="-1" aria-label="Retire youn">−</button>
                     <span>${item.quantity}</span>
@@ -173,17 +171,18 @@ function renderCart() {
                     <button type="button" class="remove" data-n="${n}" data-act="x" aria-label="Efase"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </div>
-            <strong class="price">${sub} GDS</strong>
         </div>`;
     }).join('');
 
     const deliveryFee = deliveryFor(total);
     totals = { total, deliveryFee, grandTotal: total + deliveryFee };
-    $('cart-summary').innerHTML = `<div class="summary-box">
-        <div class="summary-row"><span>Sou-total</span><span>${total} GDS</span></div>
-        <div class="summary-row"><span>Livrezon</span><span>${deliveryFee} GDS</span></div>
-        <div class="summary-total"><span>Total</span><span>${totals.grandTotal} GDS</span></div>
+    $('cart-summary').innerHTML = `<div class="panel summary">
+        <h3><i class="fa-solid fa-receipt"></i> Rezime Kòmand</h3>
+        <div class="row"><span>Pri (${count} atik)</span><span>${total} GDS</span></div>
+        <div class="row"><span>Frè livrezon</span><span>${deliveryFee ? deliveryFee + ' GDS' : 'GRATIS'}</span></div>
+        <div class="row total"><span>Total</span><span>${totals.grandTotal} GDS</span></div>
     </div>`;
+    $('bar-total').textContent = totals.grandTotal + ' GDS';
     initMap();
 }
 
@@ -201,8 +200,7 @@ async function getJson(url) {
     try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch { return null; }
 }
 async function refresh() {
-    const [cfg, products] = await Promise.all([getJson('/api/config'), getJson('/api/products')]);
-    if (cfg && Number.isFinite(cfg.delivery_fee)) config = cfg;
+    const products = await getJson('/api/products');
     if (Array.isArray(products)) cart.forEach(item => {
         const p = products.find(x => String(x.id) === String(item.id));
         if (p) Object.assign(item, { name: p.name, price: p.price, merchant_name: p.merchant_name });
