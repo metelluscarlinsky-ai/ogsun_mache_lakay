@@ -102,8 +102,19 @@
             .charts-row, .list-row { grid-template-columns: 1fr; }
         }
         @media (max-width: 768px) {
-            .sidebar { display: none; }
-            .kpi-row { grid-template-columns: 1fr; }
+            body { flex-direction: column; height: auto; overflow: auto; }
+            .sidebar { width: 100%; padding: 12px 0 0; border-right: none; border-bottom: 1px solid var(--border-color); }
+            .sidebar h2 { margin-bottom: 8px; }
+            .nav-links { flex-direction: row; overflow-x: auto; }
+            .nav-links a { white-space: nowrap; margin: 0; padding: 10px 14px; }
+            .sidebar-bottom { margin: 0; padding: 10px 20px; }
+            .main-content { overflow: visible; }
+            .topbar { padding: 10px 14px; gap: 10px; }
+            .search-bar { width: 100%; min-width: 0; }
+            .user-profile span { display: none; }
+            .dashboard-body { padding: 14px; }
+            .kpi-row { grid-template-columns: 1fr 1fr; gap: 10px; }
+            .kpi-value { font-size: 1.3rem; }
         }
     </style>
 </head>
@@ -117,8 +128,7 @@
             <a href="products.html">📦 Pwodui</a>
             <a href="orders.html">📋 Kòmand</a>
             <a href="affiliates.html">🤝 Afilye</a>
-            <a href="merchants.html">🤝 Machann</a>
-<a href="merchants.html">🤝 Machann</a>
+            <a href="merchants.html">🏪 Machann</a>
 <a href="settings.html">⚙️ Konfigirasyon</a>
 <a href="../index.html" target="_blank">🌐 Gade Sit</a>
         </div>
@@ -134,13 +144,14 @@
             <input type="text" class="search-bar" placeholder="🔍 Chèche...">
             <div class="user-profile">
                 <span>Admin OGSUN</span>
-                <img src="../public/logo.png" alt="Admin" onerror="this.src='https://ui-avatars.com/api/?name=Admin&background=00d494&color=fff'">
+                <img src="/logo.png" alt="Admin" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=Admin&background=00d494&color=fff'">
             </div>
         </div>
 
         <!-- DASHBOARD BODY -->
         <div class="dashboard-body">
             <h1 class="page-title">Overview Dashboard</h1>
+            <p id="dash-error" style="color:#ef4444;margin-bottom:12px"></p>
             
             <!-- KPI Cards -->
             <div class="kpi-row">
@@ -200,21 +211,39 @@
             return parseFloat(amount).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
         }
 
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        const problems = [];
+
+        // Chak demann mache pou kont li: si youn echwe, lòt yo toujou parèt
+        async function getList(url, label) {
+            try {
+                const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + TOKEN } });
+                if (res.status === 401 || res.status === 403) { logout(); return null; }
+                const data = await res.json();
+                if (!res.ok || !Array.isArray(data)) throw new Error(data.error || res.status);
+                return data;
+            } catch (e) {
+                problems.push(label);
+                return null;
+            }
+        }
+
         async function loadDashboard() {
             try {
-                const [prodRes, orderRes, affRes] = await Promise.all([
-                    fetch('/api/products').then(r => r.json()),
-                    fetch('/api/admin/orders', { headers: { 'Authorization': 'Bearer ' + TOKEN } }).then(r => r.json()),
-                    fetch('/api/admin/affiliates', { headers: { 'Authorization': 'Bearer ' + TOKEN } }).then(r => r.json())
+                const [products, orders, affiliates] = await Promise.all([
+                    getList('/api/products', 'pwodui'),
+                    getList('/api/admin/orders', 'kòmand'),
+                    getList('/api/admin/affiliates', 'afilye')
                 ]);
+                const prodRes = products || [], orderRes = orders || [], affRes = affiliates || [];
 
-                // 1. Mete ajou KPI yo
-                document.getElementById('kpi-products').textContent = prodRes.length || 0;
-                document.getElementById('kpi-orders').textContent = orderRes.length || 0;
-                document.getElementById('kpi-affiliates').textContent = affRes.length || 0;
-                
+                // 1. Mete ajou KPI yo ("—" vle di done a pa disponib)
                 const totalRevenue = orderRes.reduce((sum, order) => sum + parseFloat(order.total || 0), 0);
-                document.getElementById('kpi-revenue').textContent = formatMoney(totalRevenue) + ' GDS';
+                document.getElementById('kpi-products').textContent = products ? prodRes.length : '—';
+                document.getElementById('kpi-orders').textContent = orders ? orderRes.length : '—';
+                document.getElementById('kpi-affiliates').textContent = affiliates ? affRes.length : '—';
+                document.getElementById('kpi-revenue').textContent = orders ? formatMoney(totalRevenue) + ' GDS' : '—';
+                if (problems.length) document.getElementById('dash-error').textContent = 'Pa disponib: ' + problems.join(', ');
 
                 // 2. Prepare done pou graf la
                 const days = ['Dim', 'Len', 'Ma', 'Mè', 'Je', 'Va', 'Sa'];
@@ -231,6 +260,31 @@
                 const labels = Object.keys(weekData).map(k => days[new Date(k).getDay()]);
                 const dataValues = Object.values(weekData);
 
+                // 5. Ranpli Dènye Kòmand yo
+                const recentOrders = orderRes.slice(0, 4);
+                document.getElementById('recent-orders-list').innerHTML = recentOrders.length > 0 ? recentOrders.map(o => `
+                    <div class="list-item">
+                        <div class="list-item-info">
+                            <span class="list-item-name">${esc(o.customer_name)}</span>
+                            <span class="list-item-sub">#${esc(o.id)} - ${new Date(o.created_at).toLocaleDateString()}</span>
+                        </div>
+                        <span class="list-item-value">${formatMoney(o.total)} GDS</span>
+                    </div>
+                `).join('') : '<p style="color:#8b949e;text-align:center;padding:20px;">Pa gen kòmand.</p>';
+
+                // 6. Ranpli Top Afilye yo
+                const topAffs = [...affRes].sort((a, b) => (b.total_commission || 0) - (a.total_commission || 0)).slice(0, 4);
+                document.getElementById('top-affiliates-list').innerHTML = topAffs.length > 0 ? topAffs.map(a => `
+                    <div class="list-item">
+                        <div class="list-item-info">
+                            <span class="list-item-name">${esc(a.name)}</span>
+                            <span class="list-item-sub">Kòd: ${esc(a.code)}</span>
+                        </div>
+                        <span class="list-item-value">${formatMoney(a.total_commission || 0)} GDS</span>
+                    </div>
+                `).join('') : '<p style="color:#8b949e;text-align:center;padding:20px;">Pa gen afilye.</p>';
+
+                if (!window.Chart) return;
                 // 3. Kreye Chart.js Bar Chart
                 const ctxBar = document.getElementById('revenueChart').getContext('2d');
                 new Chart(ctxBar, {
@@ -277,30 +331,6 @@
                         plugins: { legend: { position: 'bottom', labels: { color: '#8b949e' } } }
                     }
                 });
-
-                // 5. Ranpli Dènye Kòmand yo
-                const recentOrders = orderRes.slice(0, 4);
-                document.getElementById('recent-orders-list').innerHTML = recentOrders.length > 0 ? recentOrders.map(o => `
-                    <div class="list-item">
-                        <div class="list-item-info">
-                            <span class="list-item-name">${o.customer_name}</span>
-                            <span class="list-item-sub">#${o.id} - ${new Date(o.created_at).toLocaleDateString()}</span>
-                        </div>
-                        <span class="list-item-value">${formatMoney(o.total)} GDS</span>
-                    </div>
-                `).join('') : '<p style="color:#8b949e;text-align:center;padding:20px;">Pa gen kòmand.</p>';
-
-                // 6. Ranpli Top Afilye yo
-                const topAffs = [...affRes].sort((a, b) => (b.total_commission || 0) - (a.total_commission || 0)).slice(0, 4);
-                document.getElementById('top-affiliates-list').innerHTML = topAffs.length > 0 ? topAffs.map(a => `
-                    <div class="list-item">
-                        <div class="list-item-info">
-                            <span class="list-item-name">${a.name}</span>
-                            <span class="list-item-sub">Kòd: ${a.code}</span>
-                        </div>
-                        <span class="list-item-value">${formatMoney(a.total_commission || 0)} GDS</span>
-                    </div>
-                `).join('') : '<p style="color:#8b949e;text-align:center;padding:20px;">Pa gen afilye.</p>';
 
             } catch (err) {
                 console.error('Erè dashboard:', err);
