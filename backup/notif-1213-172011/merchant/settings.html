@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paramèt Boutik - OGSUN</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d1117;color:#fff;margin:0;padding:14px;padding-bottom:80px}
+.container{max-width:600px;margin:auto}
+.header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#161b22;padding:14px;border-radius:12px;border:1px solid #30363d;margin-bottom:14px}
+.header strong{color:#00d494;font-size:1.15rem}
+.header a{text-decoration:none;font-weight:700;color:#00d494;padding:8px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:15px;margin-bottom:12px;line-height:1.6}
+.card h3{color:#00d494;margin:0 0 10px}
+label{display:block;color:#8b949e;font-size:.85rem;margin-top:10px}
+input,textarea,select{width:100%;padding:13px;margin-top:4px;border-radius:10px;background:#0d1117;border:1px solid #30363d;color:#fff;font:inherit}
+textarea{resize:vertical;min-height:80px}
+.btn{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;border:0;border-radius:10px;padding:14px;margin-top:10px;font:700 1rem inherit;font-family:inherit;text-decoration:none;cursor:pointer;background:#21262d;color:#fff;border:1px solid #30363d}
+.btn.go{background:#00d494;color:#04150f;border-color:#00d494;box-shadow:0 4px 14px rgba(0,212,148,.35);font-size:1.1rem}
+.btn:disabled{opacity:.55}
+.avatar-preview{width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid #00d494;margin:10px auto;display:block;background:#0d1117}
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="header"><strong><i class="fa-solid fa-gear"></i> Paramèt Boutik</strong><a href="dashboard.html">← Dashboard</a></div>
+    
+    <!-- Foto Pwofil -->
+    <div class="card">
+        <h3><i class="fa-solid fa-camera"></i> Foto Pwofil Boutik</h3>
+        <img id="avatar-preview" class="avatar-preview" src="https://ui-avatars.com/api/?name=OGSUN&background=0a3d0a&color=fff&size=128" alt="Avatar">
+        <input type="file" id="avatar-file" accept="image/*" style="display:none;">
+        <button class="btn" id="avatar-btn"><i class="fa-solid fa-upload"></i> Chanje Foto a</button>
+        <div id="avatar-msg" style="margin-top:10px;text-align:center;color:#00d494"></div>
+    </div>
+
+    <!-- Enfòmasyon Boutik -->
+    <div class="card">
+        <h3><i class="fa-solid fa-store"></i> Enfòmasyon Boutik</h3>
+        <form id="profile-form">
+            <label for="shop-name">Non Boutik la</label>
+            <input type="text" id="shop-name" required>
+            
+            <label for="shop-desc">Deskripsyon (Sa w ap vann)</label>
+            <textarea id="shop-desc" placeholder="Ekzanp: Nou ofri bèl rad ak bon pri..."></textarea>
+            
+            <label for="shop-website">Lyen Sit Wèb (Si w genyen)</label>
+            <input type="url" id="shop-website" placeholder="https://...">
+            
+            <button type="submit" class="btn go" id="save-btn"><i class="fa-solid fa-floppy-disk"></i> Sove Chanjman</button>
+            <div id="msg" style="margin-top:10px;text-align:center;color:#00d494"></div>
+        </form>
+    </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const token = localStorage.getItem('merchant_token');
+const merchant = JSON.parse(localStorage.getItem('merchant_data') || '{}');
+if (!token) location.href = 'login.html';
+
+// Chaje enfòmasyon aktyèl yo
+$('shop-name').value = merchant.name || '';
+$('shop-desc').value = merchant.description || '';
+$('shop-website').value = merchant.website_link || '';
+if (merchant.avatar_url) $('avatar-preview').src = merchant.avatar_url;
+
+// Bouton pou chanje foto a
+$('avatar-btn').onclick = () => $('avatar-file').click();
+$('avatar-file').onchange = async () => {
+    const file = $('avatar-file').files[0];
+    if (!file) return;
+    $('avatar-btn').disabled = true;
+    $('avatar-btn').textContent = '⏳ K ap chaje...';
+    
+    const formData = new FormData();
+    formData.append('avatar', file);
+    
+    try {
+        const res = await fetch('/api/merchant/upload-profile', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + token },
+            body: formData
+        });
+        const data = await res.json();
+        if (data.success) {
+            $('avatar-preview').src = data.avatar_url;
+            merchant.avatar_url = data.avatar_url;
+            localStorage.setItem('merchant_data', JSON.stringify(merchant));
+            $('avatar-msg').textContent = '✅ Foto a chanje!';
+        } else {
+            $('avatar-msg').style.color = '#ff6b6b';
+            $('avatar-msg').textContent = '❌ ' + data.error;
+        }
+    } catch (e) {
+        $('avatar-msg').style.color = '#ff6b6b';
+        $('avatar-msg').textContent = '❌ Erè koneksyon.';
+    }
+    $('avatar-btn').disabled = false;
+    $('avatar-btn').innerHTML = '<i class="fa-solid fa-upload"></i> Chanje Foto a';
+};
+
+// Sove enfòmasyon profil la
+$('profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = $('save-btn');
+    btn.disabled = true;
+    btn.textContent = '⏳ K ap sove...';
+    
+    try {
+        const res = await fetch('/api/merchant/profile', {
+            method: 'PUT',
+            headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: $('shop-name').value,
+                description: $('shop-desc').value,
+                website_link: $('shop-website').value
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            merchant.name = $('shop-name').value;
+            merchant.description = $('shop-desc').value;
+            merchant.website_link = $('shop-website').value;
+            localStorage.setItem('merchant_data', JSON.stringify(merchant));
+            $('msg').textContent = '✅ Chanjman sove!';
+        } else {
+            $('msg').style.color = '#ff6b6b';
+            $('msg').textContent = '❌ ' + data.error;
+        }
+    } catch (e) {
+        $('msg').style.color = '#ff6b6b';
+        $('msg').textContent = '❌ Erè koneksyon.';
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Sove Chanjman';
+});
+</script>
+</body>
+</html>

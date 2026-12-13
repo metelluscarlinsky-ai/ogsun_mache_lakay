@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ht"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kòmand Mwen - Machann</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d1117;color:#fff;margin:0;padding:14px}
+.container{max-width:800px;margin:auto}
+.header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#161b22;padding:14px;border-radius:12px;border:1px solid #30363d;margin-bottom:14px}
+.header strong{color:#00d494;font-size:1.15rem}.header small{color:#8b949e}
+.header a{text-decoration:none;font-weight:700;color:#00d494;padding:8px}
+.header a.out{color:#ff6b6b}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:15px;margin-bottom:12px;line-height:1.6}
+.card h3{color:#00d494;margin:0 0 10px}
+.muted{color:#8b949e}
+.btn{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;border:0;border-radius:10px;padding:14px;margin-top:10px;font:700 1rem inherit;font-family:inherit;text-decoration:none;cursor:pointer;background:#21262d;color:#fff;border:1px solid #30363d}
+.btn.go{background:#00d494;color:#04150f;border-color:#00d494;box-shadow:0 4px 14px rgba(0,212,148,.35);font-size:1.1rem}
+.btn:disabled{opacity:.55}
+.top-line{display:flex;justify-content:space-between;align-items:center}
+.tag{padding:3px 10px;border-radius:20px;font-size:.8rem;font-weight:700;background:#d4a017;color:#111}
+.tag.ok{background:#00d494}
+.total{font-size:1.4rem;font-weight:800;color:#00d494}
+.filters{display:flex;gap:8px;margin-bottom:12px}
+.filters button{flex:1;margin:0}
+.filters .active{border-color:#00d494;color:#00d494}
+</style><link rel="stylesheet" href="/lux.css">
+</head>
+<body>
+<div class="container">
+<div class="header"><strong><i class="fa-solid fa-box"></i> Kòmand Mwen</strong><a href="dashboard.html">← Dashboard</a></div>
+<div class="filters"><button class="btn active" data-f="all">Tout</button><button class="btn" data-f="pending">Ap tann</button><button class="btn" data-f="confirmed">Konfime</button></div>
+<p id="error" style="color:#ff6b6b"></p>
+<div id="list"><p class="muted">Chajman...</p></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = localStorage.getItem('merchant_token');
+const merchant = JSON.parse(localStorage.getItem('merchant_data') || '{}');
+if (!token || !merchant.id) location.href = 'login.html';
+let orders = [], filter = 'all';
+
+async function api(url, method) {
+  const res = await fetch(url, { method: method || 'GET', headers: { 'Authorization': 'Bearer ' + token } });
+  if (res.status === 401) { localStorage.removeItem('merchant_token'); location.href = 'login.html'; }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Erè sèvè');
+  return data;
+}
+
+function render() {
+  const list = orders.filter(o => filter === 'all' || o.status === filter);
+  $('list').innerHTML = list.map(o => {
+    let phone = String(o.customer_phone || '').replace(/\D/g, '');
+    if (phone.length === 8) phone = '509' + phone;
+    const wait = o.status === 'pending';
+    return `<div class="card">
+      <div class="top-line"><strong>Kòmand #${esc(o.id)}</strong><span class="tag ${wait ? '' : 'ok'}">${wait ? 'Ap tann' : o.status === 'cancelled' ? 'Anile' : 'Konfime'}</span></div>
+      <div>${esc(o.customer_name)}</div>
+      <div class="muted"><i class="fa-solid fa-phone"></i> ${esc(o.customer_phone)}<br><i class="fa-solid fa-location-dot"></i> ${esc(o.customer_address)}</div>
+      ${(o.items || []).map(i => `<div>• ${esc(i.name)} x${esc(i.quantity || i.qty || 1)}</div>`).join('')}
+      <div class="total">${esc(o.total)} GDS</div>
+      ${wait ? `<button class="btn go" data-id="${esc(o.id)}"><i class="fa-solid fa-circle-check"></i> Konfime peman</button>` : ''}
+      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${phone}"><i class="fa-brands fa-whatsapp"></i> Kominike ak Kliyan an</a>
+    </div>`;
+  }).join('') || '<p class="muted" style="text-align:center">Pa gen kòmand.</p>';
+}
+
+async function load() {
+  try { orders = await api('/api/merchant/orders/' + encodeURIComponent(merchant.id)); $('error').textContent = ''; render(); }
+  catch (e) { $('error').textContent = e.message; }
+}
+
+document.querySelector('.filters').onclick = e => {
+  const b = e.target.closest('[data-f]');
+  if (!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('active', x === b));
+  render();
+};
+$('list').onclick = async e => {
+  const b = e.target.closest('[data-id]');
+  if (!b || !confirm('Ou verifye lajan an rive? Konfime kòmand #' + b.dataset.id + '?')) return;
+  b.disabled = true;
+  let problem = '';
+  try { await api('/api/order/confirm/' + encodeURIComponent(b.dataset.id), 'PUT'); }
+  catch (err) { problem = err.message; }
+  await load();
+  if (problem) $('error').textContent = problem;
+};
+load();
+setInterval(load, 10000);
+</script>
+<script src="/notify.js" data-role="merchant"></script>
+</body></html>
