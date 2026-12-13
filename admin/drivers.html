@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Livrè - OGSUN Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body data-page="drivers">
+<main>
+<h1>Livrè</h1>
+<div class="kpis"><div class="card"><small>Total</small><b id="n-all">—</b></div><div class="card"><small>Online</small><b id="n-on">—</b></div><div class="card"><small>Bloke</small><b id="n-off">—</b></div></div>
+<div class="bar"><input id="q" type="search" placeholder="Non oswa telefòn"></div><div id="list" class="grid"></div>
+</main>
+<script src="admin.js"></script>
+<script>
+let drivers = [], orders = [];
+function render() {
+  const q = $('q').value.toLowerCase().trim();
+  $('n-all').textContent = drivers.length;
+  $('n-on').textContent = drivers.filter(d => d.is_online).length;
+  $('n-off').textContent = drivers.filter(d => d.status === 'blocked').length;
+  $('list').innerHTML = drivers.filter(d => `${d.name} ${d.phone}`.toLowerCase().includes(q)).map(d => {
+    const mine = orders.filter(o => o.driver_id === d.id), done = mine.filter(o => o.delivery_status === 'delivered');
+    const off = d.status === 'blocked';
+    return `<div class="card"><div class="line"><b>${esc(d.name)}</b><span class="pill ${off ? 'bad' : d.is_online ? 'ok' : 'wait'}">${off ? 'Bloke' : d.is_online ? 'Online' : 'Offline'}</span></div>
+      <div class="muted">${esc(d.phone)}<br>${mine.length - done.length} an kou · ${done.length} livre</div>
+      <div class="actions"><button class="btn ${off ? '' : 'red'}" data-do="${off ? 'activate' : 'block'}" data-id="${esc(d.id)}">${off ? 'Debloke' : 'Bloke'}</button>${wa(d.phone)}</div></div>`;
+  }).join('') || '<p class="empty">Pa gen livrè.</p>';
+}
+async function load() {
+  try { [drivers, orders] = await Promise.all([api('/api/admin/drivers'), api('/api/admin/orders')]); render(); }
+  catch (e) { note(e.message, true); }
+}
+$('list').onclick = e => {
+  const b = e.target.closest('[data-do]');
+  if (b && confirm(b.dataset.do === 'block' ? 'Bloke livrè sa a?' : 'Debloke livrè sa a?')) act(() => api(`/api/admin/drivers/${encodeURIComponent(b.dataset.id)}/${b.dataset.do}`, 'PUT'), load);
+};
+$('q').oninput = render;
+load(); setInterval(load, 20000);
+</script>
+</body>
+</html>

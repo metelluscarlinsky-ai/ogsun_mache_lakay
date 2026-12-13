@@ -61,6 +61,8 @@ const verifyAdmin = (req, res, next) => {
   try { if (jwt.verify(t.replace('Bearer ', ''), JWT_SECRET).role !== 'admin') return res.status(403).json({ error: 'Aksè refize' }); next(); } catch(e) { res.status(401).json({ error: 'Token invalide' }); }
 };
 
+require('./admin-api')(app, supabase, JWT_SECRET);
+
 app.post('/api/admin/login', (req, res) => {
   if (req.body.email === 'metelluscarlinsky@gmail.com' && req.body.password === 'OGPLUG45' && req.body.secret_code === 'carlinsky') {
     return res.json({ success: true, token: jwt.sign({ role: 'admin' }, JWT_SECRET, { expiresIn: '24h' }) });

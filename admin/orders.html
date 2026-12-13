@@ -1,30 +1,64 @@
 <!DOCTYPE html>
-<html lang="ht"><head><meta charset="UTF-8"><title>Kòmand - Admin</title>
-<style>body{font-family:sans-serif;background:#0d1117;color:white;padding:20px}.container{max-width:1000px;margin:auto}.order-card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:15px;margin-bottom:15px}.header{display:flex;justify-content:space-between;margin-bottom:10px}.btn-wa{background:#25d366;color:black;padding:8px 15px;border-radius:5px;text-decoration:none;font-weight:bold;display:inline-block;margin-top:10px}</style></head>
-<body>
-<div class="container"><h2>📋 Tout Kòmand yo</h2><a href="dashboard.html" style="color:#8b949e">← Dashboard</a><br><br><div id="list"></div></div>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kòmand - OGSUN Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body data-page="orders">
+<main>
+<h1>Kòmand</h1>
+<div class="kpis"><div class="card"><small>Ap tann</small><b id="n-wait">—</b></div><div class="card"><small>Konfime</small><b id="n-ok">—</b></div><div class="card"><small>Livre</small><b id="n-done">—</b></div></div>
+<div class="bar"><input id="q" type="search" placeholder="Non, telefòn, #ID"><select id="f"><option value="">Tout estati</option><option value="wait">Ap tann</option><option value="ok">Konfime</option><option value="drive">Ak livrè</option><option value="done">Livre</option><option value="bad">Anile</option></select><button class="btn" id="export">Telechaje CSV</button></div>
+<div id="list" class="grid"></div>
+</main>
+<script src="admin.js"></script>
 <script>
-const token = localStorage.getItem('admin_token');
-if(!token) window.location.href='login.html';
-async function loadOrders(){
-  const res = await fetch('/api/admin/orders', { headers: { 'Authorization': 'Bearer ' + token } });
-  const data = await res.json();
-  document.getElementById('list').innerHTML = data.map(o => `
-    <div class="order-card">
-      <div class="header"><strong>#${o.id} - ${o.customer_name}</strong> <span>${o.total} GDS</span></div>
-      <div style="color:#8b949e;font-size:0.9rem;margin-bottom:10px;">📞 Kliyan: ${o.customer_phone} | 📍 ${o.customer_address || '-'}</div>
-      
-      ${o.merchant_name ? `<div style="background:rgba(0,212,148,0.1);padding:10px;border-radius:5px;border-left:3px solid #00d494;margin-bottom:10px;">
-        <strong style="color:#00d494;">Machann: ${o.merchant_name}</strong> (${o.merchant_phone})
-      </div>` : '<div style="color:#8b949e;">Pwodui Admin</div>'}
-      
-      ${o.items ? o.items.map(i => `<div>• ${i.name} x${i.quantity} = ${i.price * i.quantity} GDS</div>`).join('') : ''}
-      
-      ${o.merchant_phone ? `
-        <a href="https://wa.me/${o.merchant_phone}?text=*Kòmand #${o.id} sou OGSUN*%0A%0A*Kliyan:* ${o.customer_name}%0A*Telefòn:* ${o.customer_phone}%0A*Adrès:* ${o.customer_address}%0A%0A*Atik:*%0A${o.items.map(i => '- ' + i.name + ' x' + i.quantity).join('%0A')}%0A%0A*Total:* ${o.total} GDS%0A%0A⚠️ *Tanpri konfime pèman an pou n ka livre l.*" target="_blank" class="btn-wa">📲 Voye sou WhatsApp Machann lan</a>
-      ` : ''}
-    </div>
-  `).join('');
+let orders = [], drivers = [];
+const state = o => o.status === 'cancelled' ? ['bad', 'Anile', 'bad'] : o.status === 'pending' ? ['wait', 'Ap tann', 'wait'] : o.delivery_status === 'delivered' ? ['done', 'Livre', 'ok'] : o.driver_id ? ['drive', 'Ak livrè', 'drive'] : ['ok', 'Konfime', 'ok'];
+const filtered = () => {
+  const q = $('q').value.toLowerCase().replace('#', '').trim(), f = $('f').value;
+  return orders.filter(o => (!f || state(o)[0] === f) && `${o.id} ${o.customer_name} ${o.customer_phone}`.toLowerCase().includes(q));
+};
+function render() {
+  if (document.activeElement && document.activeElement.dataset.assign) return;
+  $('n-wait').textContent = orders.filter(o => state(o)[0] === 'wait').length;
+  $('n-ok').textContent = orders.filter(o => ['ok', 'drive'].includes(state(o)[0])).length;
+  $('n-done').textContent = orders.filter(o => state(o)[0] === 'done').length;
+  $('list').innerHTML = filtered().map(o => {
+    const [key, label, color] = state(o);
+    const gps = o.customer_lat != null && o.customer_lng != null ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${Number(o.customer_lat)},${Number(o.customer_lng)}">📍 Kote</a>` : '';
+    return `<div class="card"><div class="line"><b>#${esc(o.id)} · ${esc(o.customer_name)}</b><span class="pill ${color}">${label}</span></div>
+      <div class="muted">${date(o.created_at)} · ${esc(o.customer_phone)}<br>${esc(o.customer_address)}<br>Machann: ${esc(o.merchant_name || '—')} · Livrè: ${esc(o.driver_name || '—')}</div>
+      ${(o.items || []).map(i => `<div>• ${esc(i.name)} × ${esc(i.quantity || i.qty || 1)}</div>`).join('')}
+      <div class="gold-text">${money(o.total)}</div>
+      <div class="actions">
+        ${key === 'wait' ? `<button class="btn gold" data-do="confirm" data-id="${esc(o.id)}">Konfime peman</button>` : ''}
+        ${key === 'drive' || key === 'ok' ? `<button class="btn" data-do="delivered" data-id="${esc(o.id)}">Make Livre</button>` : ''}
+        ${key === 'wait' || key === 'ok' ? `<button class="btn red" data-do="cancel" data-id="${esc(o.id)}">Anile</button>` : ''}
+        ${wa(o.customer_phone, 'Bonjou, sa se OGSUN pou kòmand #' + o.id + '.')}${gps}
+      </div>
+      ${key === 'ok' && drivers.length ? `<select data-assign="${esc(o.id)}" style="margin:10px 0 0"><option value="">Bay yon livrè...</option>${drivers.map(d => `<option value="${esc(d.id)}">${d.is_online ? '🟢' : '⚪'} ${esc(d.name)}</option>`).join('')}</select>` : ''}
+    </div>`;
+  }).join('') || '<p class="empty">Pa gen kòmand.</p>';
 }
-loadOrders();
-</script></body></html>
+async function load() {
+  try { [orders, drivers] = await Promise.all([api('/api/admin/orders'), api('/api/admin/drivers')]); drivers = drivers.filter(d => d.status !== 'blocked'); render(); }
+  catch (e) { note(e.message, true); }
+}
+const change = (id, body) => act(() => api('/api/admin/orders/' + encodeURIComponent(id), 'PUT', body), load);
+$('list').onclick = e => {
+  const b = e.target.closest('[data-do]');
+  if (!b) return;
+  const text = { confirm: 'Ou verifye lajan an rive? Konfime', delivered: 'Make kòm livre', cancel: 'Anile' }[b.dataset.do];
+  if (confirm(`${text} kòmand #${b.dataset.id}?`)) change(b.dataset.id, { action: b.dataset.do });
+};
+$('list').onchange = e => { const s = e.target.closest('[data-assign]'); if (s && s.value) { s.blur(); change(s.dataset.assign, { action: 'assign', driver_id: s.value }); } };
+$('q').oninput = render; $('f').onchange = render;
+$('export').onclick = () => csv('komand-ogsun.csv', [['ID', 'Dat', 'Kliyan', 'Telefòn', 'Adrès', 'Machann', 'Livrè', 'Total', 'Estati'], ...filtered().map(o => [o.id, date(o.created_at), o.customer_name, o.customer_phone, o.customer_address, o.merchant_name, o.driver_name, o.total, state(o)[1]])]);
+load(); setInterval(load, 20000);
+</script>
+</body>
+</html>

@@ -1,30 +1,51 @@
 <!DOCTYPE html>
-<html lang="ht"><head><meta charset="UTF-8"><title>Jere Machann - Admin</title>
-<style>body{font-family:sans-serif;background:#0d1117;color:white;padding:20px}.container{max-width:1000px;margin:auto}table{width:100%;border-collapse:collapse;background:#161b22;border-radius:10px;overflow:hidden}th,td{padding:12px;text-align:left;border-bottom:1px solid #30363d}th{background:#0d1117;color:#00d494}button{padding:6px 12px;border:none;border-radius:5px;cursor:pointer;font-weight:bold;margin:2px}.btn-pay{background:#00d494;color:black}.btn-sus{background:#ef4444;color:white}.active{color:#00d494}.suspended{color:#ef4444}</style></head>
-<body>
-<div class="container"><h2>🤝 Jere Machann yo</h2><a href="dashboard.html" style="color:#8b949e">← Retounen Dashboard</a><br><br>
-<table><thead><tr><th>Non Boutik</th><th>ID</th><th>WhatsApp</th><th>Status</th><th>Dat Pèman</th><th>Aksyon</th></tr></thead><tbody id="tBody"></tbody></table></div>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Machann - OGSUN Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body data-page="merchants">
+<main>
+<h1>Machann</h1>
+<div class="kpis"><div class="card"><small>Total</small><b id="n-all">—</b></div><div class="card"><small>Aktif</small><b id="n-ok">—</b></div><div class="card"><small>Ekspire</small><b id="n-exp">—</b></div></div>
+<div class="bar"><input id="q" type="search" placeholder="Non, imèl oswa telefòn"></div><div id="list" class="grid"></div>
+</main>
+<script src="admin.js"></script>
 <script>
-const token = localStorage.getItem('admin_token');
-if(!token) window.location.href='login.html';
-async function loadMerchants(){
-  const res = await fetch('/api/admin/merchants', { headers: { 'Authorization': 'Bearer ' + token } });
-  const data = await res.json();
-  document.getElementById('tBody').innerHTML = data.map(m => `
-    <tr>
-      <td><strong>${m.name}</strong></td>
-      <td>${m.id}</td>
-      <td><a href="https://wa.me/${m.phone}" target="_blank" style="color:#00d494">${m.phone}</a></td>
-      <td class="${m.status}">${m.status.toUpperCase()}</td>
-      <td>${new Date(m.sub_end).toLocaleDateString()}</td>
-      <td>
-        <button class="btn-pay" onclick="pay('${m.id}')">✅ Peye 500 GDS</button>
-        <button class="btn-sus" onclick="suspend('${m.id}')">🚫 Sispann</button>
-      </td>
-    </tr>
-  `).join('');
+let shops = [], products = [], orders = [];
+const expired = m => !m.sub_end || new Date(m.sub_end) < new Date();
+function render() {
+  const q = $('q').value.toLowerCase().trim();
+  $('n-all').textContent = shops.length;
+  $('n-ok').textContent = shops.filter(m => m.status !== 'suspended').length;
+  $('n-exp').textContent = shops.filter(expired).length;
+  $('list').innerHTML = shops.filter(m => `${m.name} ${m.email} ${m.phone}`.toLowerCase().includes(q)).map(m => {
+    const sales = orders.filter(o => o.merchant_id === m.id && o.status === 'confirmed');
+    const off = m.status === 'suspended';
+    return `<div class="card"><div class="line"><b>${esc(m.name)}</b><span class="pill ${off ? 'bad' : 'ok'}">${off ? 'Sispann' : 'Aktif'}</span></div>
+      <div class="muted">${esc(m.email)}<br>${esc(m.phone)}<br>Abònman: ${date(m.sub_end)} ${expired(m) ? '<span style="color:var(--red)">(ekspire)</span>' : ''}<br>
+      ${products.filter(p => p.merchant_id === m.id).length} pwodui · ${sales.length} kòmand konfime</div>
+      <div class="gold-text">${money(sales.reduce((s, o) => s + Number(o.total || 0), 0))}</div>
+      <div class="actions"><button class="btn gold" data-do="pay" data-id="${esc(m.id)}">Peman 500 GDS resevwa</button>
+      <button class="btn ${off ? '' : 'red'}" data-do="${off ? 'activate' : 'suspend'}" data-id="${esc(m.id)}">${off ? 'Reaktive' : 'Sispann'}</button>
+      ${wa(m.phone, 'Bonjou ' + m.name + ', sa se Admin OGSUN.')}</div></div>`;
+  }).join('') || '<p class="empty">Pa gen machann.</p>';
 }
-async function pay(id){ await fetch('/api/admin/merchants/'+id+'/pay',{method:'PUT',headers:{'Authorization':'Bearer '+token}}); loadMerchants(); }
-async function suspend(id){ await fetch('/api/admin/merchants/'+id+'/suspend',{method:'PUT',headers:{'Authorization':'Bearer '+token}}); loadMerchants(); }
-loadMerchants();
-</script></body></html>
+async function load() {
+  try { [shops, products, orders] = await Promise.all([api('/api/admin/merchants'), api('/api/products'), api('/api/admin/orders')]); render(); }
+  catch (e) { note(e.message, true); }
+}
+$('list').onclick = e => {
+  const b = e.target.closest('[data-do]');
+  if (!b) return;
+  const text = { pay: 'Ou resevwa 500 GDS la? Ajoute 30 jou?', suspend: 'Sispann machann sa a?', activate: 'Reaktive machann sa a?' }[b.dataset.do];
+  if (confirm(text)) act(() => api(`/api/admin/merchants/${encodeURIComponent(b.dataset.id)}/${b.dataset.do}`, 'PUT'), load);
+};
+$('q').oninput = render;
+load();
+</script>
+</body>
+</html>

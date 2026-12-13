@@ -54,7 +54,7 @@ function render() {
     if (phone.length === 8) phone = '509' + phone;
     const wait = o.status === 'pending';
     return `<div class="card">
-      <div class="top-line"><strong>Kòmand #${esc(o.id)}</strong><span class="tag ${wait ? '' : 'ok'}">${wait ? 'Ap tann' : 'Konfime'}</span></div>
+      <div class="top-line"><strong>Kòmand #${esc(o.id)}</strong><span class="tag ${wait ? '' : 'ok'}">${wait ? 'Ap tann' : o.status === 'cancelled' ? 'Anile' : 'Konfime'}</span></div>
       <div>${esc(o.customer_name)}</div>
       <div class="muted"><i class="fa-solid fa-phone"></i> ${esc(o.customer_phone)}<br><i class="fa-solid fa-location-dot"></i> ${esc(o.customer_address)}</div>
       ${(o.items || []).map(i => `<div>• ${esc(i.name)} x${esc(i.quantity || i.qty || 1)}</div>`).join('')}

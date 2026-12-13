@@ -61,7 +61,7 @@ table{width:100%;border-collapse:collapse;margin-top:6px}td{padding:5px 0;border
 .row b,.row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .num{color:var(--gold);font-weight:700}
 .pill{justify-self:start;padding:4px 11px;border-radius:30px;font-size:.72rem;font-weight:700;border:1px solid}
-.pill.wait{color:var(--wait)}.pill.ok{color:var(--ok)}.pill.drive{color:var(--drive)}
+.pill.bad{color:var(--red)}.pill.wait{color:var(--wait)}.pill.ok{color:var(--ok)}.pill.drive{color:var(--drive)}
 .map{color:var(--gold);display:inline-flex;gap:5px;align-items:center}.map svg.i{width:15px;height:15px}
 .more{display:block;text-align:center;padding-top:14px;color:var(--gold);letter-spacing:1px}
 .empty{color:var(--muted);text-align:center;padding:24px 0}
@@ -90,6 +90,8 @@ table{width:100%;border-collapse:collapse;margin-top:6px}td{padding:5px 0;border
   <a href="orders.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/></svg> Kòmand</a>
   <a href="products.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg> Pwodui</a>
   <a href="merchants.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v11h16V10M3 10l2-7h14l2 7z"/><path d="M9 21v-6h6v6"/></svg> Machann</a>
+  <a href="drivers.html">Livrè</a>
+  <a href="customers.html">Kliyan</a>
   <a href="affiliates.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.200l-5.6 3.100 1.2-6.3L3 9.600l6.300-.800z"/></svg> Afilye</a>
   <div class="group">SISTÈM</div>
   <a href="settings.html"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg> Konfigirasyon</a>
@@ -211,11 +213,11 @@ function renderChart(confirmed) {
 }
 
 function statusOf(o) {
-  return o.status === 'pending' ? ['wait', 'Ap tann'] : o.driver_id ? ['drive', 'Ak livrè'] : ['ok', 'Konfime'];
+  return o.status === 'cancelled' ? ['bad', 'Anile'] : o.status === 'pending' ? ['wait', 'Ap tann'] : o.delivery_status === 'delivered' ? ['ok', 'Livre'] : o.driver_id ? ['drive', 'Ak livrè'] : ['ok', 'Konfime'];
 }
 
 function renderStatus(period) {
-  const groups = [['wait', 'Ap tann konfimasyon', '--wait'], ['ok', 'Konfime, ap tann livrè', '--ok'], ['drive', 'Ak livrè', '--drive']]
+  const groups = [['wait', 'Ap tann konfimasyon', '--wait'], ['ok', 'Konfime oswa livre', '--ok'], ['drive', 'Ak livrè', '--drive'], ['bad', 'Anile', '--red']]
     .map(([k, label, color]) => ({ label, color, n: period.filter(o => statusOf(o)[0] === k).length }));
   const total = period.length;
   $('status').innerHTML = `<div class="stack">${groups.filter(g => g.n).map(g => `<span style="flex:${g.n};background:var(${g.color})"></span>`).join('')}</div>` +
@@ -266,7 +268,7 @@ function trend(current) {
   if (!days) return '';
   const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - days + 1);
   const before = new Date(start); before.setDate(before.getDate() - days);
-  const past = sum(orders.filter(o => o.status !== 'pending' && new Date(o.created_at) >= before && new Date(o.created_at) < start));
+  const past = sum(orders.filter(o => o.status === 'confirmed' && new Date(o.created_at) >= before && new Date(o.created_at) < start));
   if (!past) return '';
   const pct = Math.round((current - past) / past * 100);
   return `<span class="${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%</span> vs ${days} jou anvan · `;
@@ -278,7 +280,7 @@ function render() {
   renderOrders();
   if (!orders) return;
   const period = orders.filter(inRange);
-  const confirmed = period.filter(o => o.status !== 'pending');
+  const confirmed = period.filter(o => o.status === 'confirmed');
   const waiting = period.filter(o => o.status === 'pending');
   $('k-revenue').textContent = money(sum(confirmed));
   $('k-revenue-sub').innerHTML = trend(sum(confirmed)) + `${money(sum(waiting))} ap tann`;

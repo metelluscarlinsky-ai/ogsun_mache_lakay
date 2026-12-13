@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kliyan - OGSUN Admin</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body data-page="customers">
+<main>
+<h1>Kliyan</h1>
+<div class="bar"><input id="q" type="search" placeholder="Non oswa telefòn"><button class="btn" id="export">Telechaje CSV</button></div>
+<p class="muted" id="count" style="margin-bottom:10px"></p><div id="list" class="grid"></div>
+</main>
+<script src="admin.js"></script>
+<script>
+let customers = [];
+const filtered = () => customers.filter(c => `${c.name} ${c.phone}`.toLowerCase().includes($('q').value.toLowerCase().trim()));
+function render() {
+  const list = filtered();
+  $('count').textContent = list.length + ' kliyan';
+  $('list').innerHTML = list.slice(0, 200).map(c => `<div class="card"><b>${esc(c.name)}</b><div class="muted">${esc(c.phone)}<br>${c.count} kòmand · dènye: ${date(c.last)}<br>${esc(c.address)}</div>
+    <div class="gold-text">${money(c.spent)}</div><div class="actions">${wa(c.phone, 'Bonjou ' + c.name + ', sa se OGSUN.')}</div></div>`).join('') || '<p class="empty">Poko gen kliyan.</p>';
+}
+(async () => {
+  try {
+    const map = new Map();
+    (await api('/api/admin/orders')).forEach(o => {
+      const key = phone(o.customer_phone) || o.customer_name;
+      const c = map.get(key) || { name: o.customer_name, phone: o.customer_phone, address: o.customer_address, last: o.created_at, count: 0, spent: 0 };
+      c.count++;
+      if (o.status === 'confirmed') c.spent += Number(o.total) || 0;
+      map.set(key, c);
+    });
+    customers = [...map.values()].sort((a, b) => b.spent - a.spent);
+    render();
+  } catch (e) { note(e.message, true); }
+})();
+$('q').oninput = render;
+$('export').onclick = () => csv('kliyan-ogsun.csv', [['Non', 'Telefòn', 'Adrès', 'Kòmand', 'Total konfime'], ...filtered().map(c => [c.name, c.phone, c.address, c.count, c.spent])]);
+</script>
+</body>
+</html>
