@@ -28,3 +28,4 @@ main{max-width:720px;margin:auto;padding:16px 14px 40px}
 .pill{padding:5px 12px;border-radius:30px;font-size:.75rem;font-weight:700;border:1px solid;white-space:nowrap}
 .pill.wait{color:var(--wait)}.pill.ok{color:var(--ok)}.pill.road{color:var(--drive)}.pill.done{color:var(--gold)}.pill.cancel{color:var(--red)}
 .empty{text-align:center;color:var(--muted);padding:40px 0}
+.field input:-webkit-autofill{-webkit-text-fill-color:#f4f0e8;-webkit-box-shadow:0 0 0 40px #0a0a0c inset;caret-color:#f4f0e8}

@@ -3,9 +3,18 @@ module.exports = function customerApi(app, supabase, JWT_SECRET) {
   const jwt = require('jsonwebtoken');
   const crypto = require('crypto');
 
+  const explain = e => {
+    const code = e.code || '', msg = String(e.message || '');
+    if (code === '42P01' || code === 'PGRST205' || /relation .* does not exist|could not find the table/i.test(msg)) return 'Yon tab manke nan Supabase. Kouri SQL la. (' + msg + ')';
+    if (code === '42703' || code === 'PGRST204' || /column/i.test(msg) && /does not exist|could not find/i.test(msg)) return 'Yon kolòn manke nan Supabase. Kouri SQL la. (' + msg + ')';
+    if (code === '42501' || /row-level security/i.test(msg)) return 'Supabase refize (RLS): server.js dwe sèvi ak kle service_role la.';
+    if (/invalid api key|jwt/i.test(msg)) return 'Kle Supabase la nan server.js pa bon.';
+    if (/fetch failed|ENOTFOUND|timeout/i.test(msg)) return 'Sèvè a pa ka jwenn Supabase. Verifye pwojè Supabase la pa an poz.';
+    return 'Erè sèvè (kòd ' + (code || 'enkoni') + '). Gade Logs sou Render.';
+  };
   const safe = fn => async (req, res) => {
     try { await fn(req, res); }
-    catch (e) { console.error(e); res.status(500).json({ error: 'Erè sèvè. Eseye ankò.' }); }
+    catch (e) { console.error(e); res.status(500).json({ error: explain(e) }); }
   };
   const run = async q => { const { data, error } = await q; if (error) throw error; return data; };
 
