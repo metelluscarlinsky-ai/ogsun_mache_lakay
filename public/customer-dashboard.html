@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Kòmand Mwen - OGSUN</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
+<link rel="stylesheet" href="/customer.css">
+<link rel="stylesheet" href="/customer-bg.css">
+</head>
+<body>
+<header>
+<div><small>Byenvini</small><h1 id="who"></h1></div>
+<button class="out" id="out"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>Dekonekte</button>
+</header>
+<main>
+<div class="row" style="margin-bottom:14px"><b>Kòmand mwen yo</b><a href="/index.html">+ Nouvo kòmand</a></div>
+<p class="msg" id="msg"></p>
+<div id="list"><p class="empty">Ap chaje...</p></div>
+</main>
+<script>
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STATUS = { wait: 'Ap tann', ok: 'Konfime', road: 'Livrè sou wout', done: 'Livre', cancel: 'Anile' };
+const token = localStorage.getItem('customer_token');
+function out() { ['customer_token', 'customer_name', 'customer_phone'].forEach(k => localStorage.removeItem(k)); location.replace('customer-login.html'); }
+if (!token) location.replace('customer-login.html');
+document.getElementById('who').textContent = localStorage.getItem('customer_name') || '';
+document.getElementById('out').onclick = out;
+async function load() {
+  try {
+    const res = await fetch('/api/customer/orders', { headers: { Authorization: 'Bearer ' + token } });
+    if (res.status === 401) return out();
+    const orders = await res.json();
+    if (!res.ok) throw new Error(orders.error);
+    document.getElementById('msg').textContent = '';
+    document.getElementById('list').innerHTML = orders.map(o => `<article class="card">
+      <div class="row"><b>Kòmand #${esc(o.id)}</b><span class="pill ${o.status}">${STATUS[o.status]}</span></div>
+      <p class="muted">${o.created_at ? new Date(o.created_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</p>
+      <p class="muted">${o.items.map(i => esc(i.name) + ' × ' + esc(i.quantity)).join(', ')}</p>
+      <p class="price">${Math.round(Number(o.total) || 0).toLocaleString('fr-FR')} GDS</p>
+      <a class="btn" href="track.html?id=${encodeURIComponent(o.id)}">Swiv Kòmand</a></article>`).join('') || '<p class="empty">Ou poko gen kòmand.</p>';
+  } catch (e) { document.getElementById('msg').textContent = 'Koneksyon an pa bon. N ap eseye ankò.'; }
+}
+load(); setInterval(load, 10000);
+</script>
+</body>
+</html>

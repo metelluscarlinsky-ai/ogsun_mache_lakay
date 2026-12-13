@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OGSUN MACHE LAKAY - Marketplace</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="shop.css">
+<link rel="stylesheet" href="toast.css">
+<script src="toast.js" defer></script>
+</head>
+<body>
+
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer">
+  <h2>Meni OGSUN</h2>
+  <a href="customer.html"><i class="fa-solid fa-user"></i> Kont Kliyan</a>
+  <a href="merchant/register.html"><i class="fa-solid fa-store"></i> Vin yon Machann</a>
+  <a href="driver/register.html"><i class="fa-solid fa-motorcycle"></i> Vin yon Livrè</a>
+  <a href="merchant/login.html"><i class="fa-solid fa-right-to-bracket"></i> Konekte kòm Machann</a>
+  <a href="driver/login.html"><i class="fa-solid fa-motorcycle"></i> Konekte kòm Livrè</a>
+  <a href="about.html"><i class="fa-solid fa-circle-info"></i> Sou Nou</a>
+</aside>
+
+<header class="top">
+  <div class="top-row">
+    <button class="icon-btn" id="menu-btn" aria-label="Meni"><i class="fa-solid fa-bars"></i></button>
+    <a class="brand" href="index.html">OGSUN</a>
+    <a class="icon-btn" href="cart.html" aria-label="Panier"><i class="fa-solid fa-cart-shopping"></i><span class="badge" data-count>0</span></a>
+  </div>
+  <form class="search" id="search-form">
+    <input type="search" id="search" placeholder="Chèche pwodui, machann...">
+    <button type="submit" aria-label="Chèche"><i class="fa-solid fa-magnifying-glass"></i></button>
+  </form>
+</header>
+
+<main class="wrap">
+  <div class="carousel" id="carousel"></div>
+  <div class="dots" id="dots"></div>
+  <div class="cats" id="cats"></div>
+  <h2 class="section-title" id="title">Tout pwodui</h2>
+  <div class="grid" id="grid"><p class="empty">Chajman pwodui...</p></div>
+</main>
+
+<nav class="bottom-nav">
+  <a href="index.html" class="nav-item active"><i class="fa-solid fa-house"></i><span>Akèy</span></a>
+  <a href="#" class="nav-item" id="nav-search"><i class="fa-solid fa-magnifying-glass"></i><span>Chèche</span></a>
+  <a href="#" class="nav-item" id="nav-fav"><i class="fa-solid fa-heart"></i><span>Favori</span></a>
+  <a href="cart.html" class="nav-item"><i class="fa-solid fa-cart-shopping"></i><span>Panier</span><span class="badge" data-count>0</span></a>
+  <a href="customer.html" class="nav-item"><i class="fa-solid fa-user"></i><span>Kont</span></a>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+const ICONS = { 1:'fa-bowl-food', 2:'fa-bottle-water', 3:'fa-shirt', 4:'fa-mobile-screen', 5:'fa-couch', 6:'fa-spa', 7:'fa-heart-pulse', 8:'fa-gamepad', 9:'fa-book', 10:'fa-ellipsis' };
+let products = [], favs = read('ogsun_favs', []).map(String), category = '', onlyFavs = false;
+const money = n => `${Number(n).toFixed(2)} <small>GDS</small>`;
+const img = src => `<img src="${esc(src || 'logo.png')}" alt="" loading="lazy" onerror="this.onerror=null;this.src='logo.png'">`;
+
+function count() {
+  const n = read('ogsun_cart', []).reduce((s, i) => s + Number(i.quantity || 1), 0);
+  document.querySelectorAll('[data-count]').forEach(b => { b.textContent = n; b.hidden = !n; });
+}
+
+function add(id) {
+  const p = products.find(x => String(x.id) === id);
+  if (!p) return;
+  const cart = read('ogsun_cart', []);
+  const found = cart.find(i => String(i.id) === id);
+  if (found) found.quantity += 1; else cart.push({ ...p, quantity: 1 });
+  localStorage.setItem('ogsun_cart', JSON.stringify(cart));
+  count();
+  if (typeof Toast !== 'undefined') Toast.success('Pwodui ajoute!');
+}
+
+function render() {
+  const q = $('search').value.toLowerCase().trim();
+  const list = products.filter(p =>
+    (!category || String(p.category_id) === category) &&
+    (!onlyFavs || favs.includes(String(p.id))) &&
+    (!q || `${p.name} ${p.merchant_name || ''}`.toLowerCase().includes(q)));
+  $('title').textContent = onlyFavs ? 'Favori mwen' : q ? 'Rezilta rechèch' : 'Tout pwodui';
+  $('grid').innerHTML = list.map(p => `
+    <article class="p-card">
+      <div class="p-photo">
+        <a href="product.html?id=${encodeURIComponent(p.id)}">${img(p.image_url)}</a>
+        ${p.merchant_name ? `<span class="seller">Vandè: ${esc(p.merchant_name)}</span>` : ''}
+        <button class="fav ${favs.includes(String(p.id)) ? 'on' : ''}" data-fav="${esc(p.id)}" aria-label="Favori"><i class="fa-solid fa-heart"></i></button>
+      </div>
+      <div class="p-body">
+        <a class="p-name" href="product.html?id=${encodeURIComponent(p.id)}">${esc(p.name)}</a>
+        <div class="p-price">${money(p.price)}</div>
+        ${p.merchant_id ? `<a class="store-link" href="store.html?id=${encodeURIComponent(p.merchant_id)}"><i class="fa-solid fa-store"></i> Gade Boutik</a>` : ''}
+        <button class="btn" data-add="${esc(p.id)}"><i class="fa-solid fa-cart-plus"></i> Ajoute</button>
+      </div>
+    </article>`).join('') || '<p class="empty">Pa gen pwodui.</p>';
+}
+
+function banner() {
+  const slides = [
+    `<a class="slide" href="#grid"><div><small>Ofè livrezon</small><b>Livrezon gratis sou kòmand ki depase 2 500 GDS</b></div><i class="fa-solid fa-truck-fast big"></i></a>`,
+    ...products.slice(0, 3).map((p, n) => `<a class="slide ${n % 2 ? 'gold' : 'dark'}" href="product.html?id=${encodeURIComponent(p.id)}"><div><small>Nouvo pwodui</small><b>${esc(p.name)}</b>${money(p.price)}</div>${img(p.image_url)}</a>`),
+    `<a class="slide gold" href="cart.html"><div><small>Peman lokal</small><b>Peye ak MonCash oswa NatCash</b></div><i class="fa-solid fa-mobile-screen big"></i></a>`
+  ];
+  $('carousel').innerHTML = slides.join('');
+  $('dots').innerHTML = slides.map((s, i) => `<span class="${i ? '' : 'on'}"></span>`).join('');
+}
+
+const car = $('carousel');
+const current = () => Math.round(car.scrollLeft / (car.clientWidth - 14));
+car.addEventListener('scroll', () => [...$('dots').children].forEach((d, i) => d.classList.toggle('on', i === current())), { passive: true });
+let touched = 0;
+car.addEventListener('touchstart', () => touched = Date.now(), { passive: true });
+setInterval(() => {
+  const total = car.children.length;
+  if (!total || document.hidden || Date.now() - touched < 8000) return;
+  car.scrollTo({ left: ((current() + 1) % total) * (car.clientWidth - 14), behavior: 'smooth' });
+}, 5000);
+
+$('grid').addEventListener('click', e => {
+  const a = e.target.closest('[data-add]'), f = e.target.closest('[data-fav]');
+  if (a) add(a.dataset.add);
+  if (f) {
+    const id = f.dataset.fav;
+    favs = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id];
+    localStorage.setItem('ogsun_favs', JSON.stringify(favs));
+    render();
+  }
+});
+
+$('cats').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]');
+  if (!b) return;
+  category = b.dataset.cat; onlyFavs = false;
+  document.querySelectorAll('.cat').forEach(c => c.classList.toggle('active', c === b));
+  render();
+});
+
+$('search-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = $('search').value.toLowerCase().trim();
+  if (q === 'carlinsky' || q === 'admin') { location.href = 'admin/login.html'; return; }
+  onlyFavs = false; render();
+  $('title').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+$('search').addEventListener('input', () => { if (!$('search').value) render(); });
+$('nav-search').onclick = e => { e.preventDefault(); scrollTo(0, 0); $('search').focus(); };
+$('nav-fav').onclick = e => { e.preventDefault(); onlyFavs = !onlyFavs; render(); $('title').scrollIntoView({ block: 'center' }); };
+const menu = open => { $('drawer').classList.toggle('open', open); $('backdrop').classList.toggle('open', open); };
+$('menu-btn').onclick = () => menu(true);
+$('backdrop').onclick = () => menu(false);
+window.addEventListener('pageshow', count);
+
+(async () => {
+  try {
+    const [p, c] = await Promise.all([fetch('/api/products'), fetch('/api/categories')]);
+    if (!p.ok || !c.ok) throw 0;
+    products = await p.json();
+    $('cats').innerHTML = [{ id: '', name: 'Tout' }, ...await c.json()].map(x =>
+      `<button class="cat ${x.id === '' ? 'active' : ''}" data-cat="${x.id}"><span><i class="fa-solid ${ICONS[x.id] || 'fa-border-all'}"></i></span>${esc(x.name)}</button>`).join('');
+    banner(); render(); count();
+  } catch { $('grid').innerHTML = '<p class="empty">Pa ka chaje pwodui yo. Verifye koneksyon w.</p>'; }
+})();
+count();
+</script>
+<script src="/site-settings.js"></script>
+</body>
+</html>

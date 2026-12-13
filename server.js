@@ -63,6 +63,8 @@ const verifyAdmin = (req, res, next) => {
 
 require('./admin-api')(app, supabase, JWT_SECRET);
 
+require('./customer-api')(app, supabase, JWT_SECRET);
+
 app.post('/api/admin/login', (req, res) => {
   if (req.body.email === 'metelluscarlinsky@gmail.com' && req.body.password === 'OGPLUG45' && req.body.secret_code === 'carlinsky') {
     return res.json({ success: true, token: jwt.sign({ role: 'admin' }, JWT_SECRET, { expiresIn: '24h' }) });

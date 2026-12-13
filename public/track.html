@@ -1,137 +1,130 @@
 <!DOCTYPE html>
 <html lang="ht">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Swivi Kòmand - OGSUN</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <link rel="stylesheet" href="shop.css">
-    <style>
-        body { background: #0d1117; color: white; padding-bottom: 20px; }
-        .map-container { position: relative; height: 60vh; width: 100%; }
-        #map { height: 100%; width: 100%; z-index: 1; }
-        .info-panel { background: #161b22; padding: 20px; border-radius: 20px 20px 0 0; margin-top: -20px; position: relative; z-index: 2; box-shadow: 0 -4px 15px rgba(0,0,0,0.5); }
-        .status-badge { display: inline-block; padding: 5px 15px; border-radius: 20px; font-weight: bold; margin-bottom: 10px; }
-        .status-confirmed { background: rgba(0,212,148,0.2); color: #00d494; }
-        .status-accepted { background: rgba(212,160,23,0.2); color: #d4a017; }
-        .status-pending { background: rgba(239,68,68,0.2); color: #ef4444; }
-        .legend { display: flex; gap: 15px; margin-top: 15px; font-size: 0.85rem; flex-wrap: wrap; }
-        .legend span { display: flex; align-items: center; gap: 5px; }
-        .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
-        .dot-shop { background: #d4a017; }
-        .dot-home { background: #00d494; }
-        .dot-driver { background: #3b82f6; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Swiv Kòmand - OGSUN</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
+<link rel="stylesheet" href="/customer.css">
+<link rel="stylesheet" href="/customer-bg.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>#map{height:52vh;border-radius:16px;border:1px solid var(--line);margin-bottom:14px;background:#15151a}
+.steps{display:flex;gap:6px}.steps div{flex:1;text-align:center;font-size:.72rem;color:var(--muted)}
+.steps div::before{content:'';display:block;height:5px;border-radius:5px;background:var(--line);margin-bottom:6px}
+.steps .on{color:var(--gold);font-weight:700}.steps .on::before{background:var(--gold)}
+.follow{background:none;border:1px solid var(--gold);color:var(--gold);border-radius:30px;padding:9px 12px;white-space:nowrap}
+.pin{font-size:28px;line-height:34px;text-align:center;filter:drop-shadow(0 2px 3px #000)}</style>
 </head>
 <body>
-<header class="top">
-    <div class="top-row">
-        <a href="index.html" class="icon-btn"><i class="fa-solid fa-arrow-left"></i></a>
-        <span class="brand">Swivi Kòmand</span>
-        <span></span>
-    </div>
-</header>
-
-<div class="map-container">
-    <div id="map"></div>
-</div>
-
-<div class="info-panel">
-    <h2 style="color: #d4a017; margin-bottom: 5px;">Kòmand #<span id="order-id">...</span></h2>
-    <div id="order-status" class="status-badge status-pending">Chajman...</div>
-    
-    <p style="color: #8b949e; margin-bottom: 10px;"><i class="fa-solid fa-location-dot"></i> <span id="customer-address">...</span></p>
-    
-    <div class="legend">
-        <span><span class="dot dot-shop"></span> Boutik Machann</span>
-        <span><span class="dot dot-home"></span> Kote Kliyan</span>
-        <span><span class="dot dot-driver"></span> Livrè</span>
-    </div>
-</div>
-
+<header><div><small>Swivi an tan reyèl</small><h1 id="title">Kòmand</h1></div><a href="customer-dashboard.html">← Kòmand mwen</a></header>
+<main>
+<div class="card"><div class="row" style="margin-bottom:12px"><span id="pill" class="pill wait">...</span><b id="total" class="muted"></b></div>
+<div class="steps" id="steps"><div>Ap tann</div><div>Konfime</div><div>Sou wout</div><div>Livre</div></div></div>
+<p class="msg" id="msg"></p>
+<div id="eta" class="card row" hidden><div><b id="dist"></b><div class="muted" id="ago"></div></div><button class="follow" id="follow">Swiv livrè a ✓</button></div>
+<div id="map"></div>
+<div class="card" id="info" hidden></div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-    const $ = id => document.getElementById(id);
-    const params = new URLSearchParams(window.location.search);
-    const orderId = params.get('id');
-    if (!orderId) { window.location.href = 'index.html'; }
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const id = new URLSearchParams(location.search).get('id');
+const token = localStorage.getItem('customer_token');
+const toLogin = () => location.replace('customer-login.html?next=' + encodeURIComponent('track.html?id=' + id));
+if (!id) location.replace('customer-dashboard.html');
+else if (!token) toLogin();
 
-    $('order-id').textContent = orderId;
+const STATUS = { wait: ['Ap tann', 0], ok: ['Konfime', 1], road: ['Livrè sou wout', 2], done: ['Livre', 3], cancel: ['Anile', -1] };
+const map = window.L ? L.map('map').setView([18.5392, -72.335], 12) : null;
+if (map) L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, referrerPolicy: 'strict-origin-when-cross-origin', attribution: '© OpenStreetMap' }).addTo(map);
+const markers = {};
+let framed = '', timer, line, follow = true, busy = false;
 
-    let map, customerMarker, driverMarker, merchantMarker;
-    let trackingInterval;
-
-    function initMap(lat, lng) {
-        if (!map) {
-            map = L.map('map').setView([lat, lng], 14);
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
-        }
+// Fè livrè a glise sou kat la olye l sote
+let anim;
+function glide(marker, to) {
+  const from = marker.getLatLng(), lat0 = from.lat ?? from[0], lng0 = from.lng ?? from[1], start = performance.now();
+  cancelAnimationFrame(anim);
+  const step = now => {
+    const k = Math.min(1, (now - start) / 1500);
+    marker.setLatLng([lat0 + (to[0] - lat0) * k, lng0 + (to[1] - lng0) * k]);
+    if (k < 1) anim = requestAnimationFrame(step);
+  };
+  anim = requestAnimationFrame(step);
+}
+const km = (a, b) => {
+  const r = x => x * Math.PI / 180, h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+};
+function live(o) {
+  const d = o.driver && o.driver.at, c = o.customer;
+  if (line && !(d && c)) { line.remove(); line = null; }
+  $('eta').hidden = !d;
+  if (!d) return;
+  if (c) {
+    const dist = km(d, c);
+    // Estimasyon: distans an liy dwat, moto a 20 km/h
+    $('dist').textContent = dist < 0.1 ? 'Livrè a prèske rive!' : (dist < 1 ? Math.round(dist * 1000) + ' m' : dist.toFixed(1) + ' km') + ' · anviwon ' + Math.max(1, Math.round(dist / 20 * 60)) + ' min';
+    if (map) {
+      const points = [[d.lat, d.lng], [c.lat, c.lng]];
+      if (line) line.setLatLngs(points); else line = L.polyline(points, { color: '#b8913f', weight: 3, dashArray: '6 8' }).addTo(map);
     }
+  }
+  const s = o.driver.seen ? Math.max(0, Math.round((Date.now() - new Date(o.driver.seen)) / 1000)) : null;
+  $('ago').textContent = s === null ? '' : s < 60 ? 'Pozisyon an gen ' + s + ' segond' : 'Pa gen nouvo pozisyon depi ' + Math.round(s / 60) + ' min';
+}
 
-    function createIcon(icon, color) {
-        return L.divIcon({ 
-            className: 'custom-icon', 
-            html: `<i class="fa-solid ${icon}" style="color:${color}; font-size:22px; text-shadow: 0 0 5px #000;"></i>`, 
-            iconSize: [24, 24], 
-            iconAnchor: [12, 12] 
-        });
-    }
+function place(key, at, emoji, label) {
+  if (!map) return;
+  if (!at) { if (markers[key]) { markers[key].remove(); delete markers[key]; } return; }
+  if (markers[key]) key === 'driver' ? glide(markers[key], [at.lat, at.lng]) : markers[key].setLatLng([at.lat, at.lng]);
+  else markers[key] = L.marker([at.lat, at.lng], { icon: L.divIcon({ className: 'pin', html: emoji, iconSize: [34, 34] }) }).addTo(map).bindPopup(esc(label));
+}
+const contact = (label, p) => {
+  if (!p) return '';
+  let n = String(p.phone || '').replace(/\D/g, ''); if (n.length === 8) n = '509' + n;
+  return `<div class="row" style="padding:6px 0"><span>${label}: <b>${esc(p.name)}</b></span>${n ? `<a target="_blank" rel="noopener" href="https://wa.me/${n}">WhatsApp</a>` : ''}</div>`;
+};
 
-    async function fetchTracking() {
-        try {
-            const res = await fetch('/api/order/' + orderId + '/tracking');
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error);
-
-            let statusText = 'Ap tann konfimasyon';
-            let statusClass = 'status-pending';
-            if (data.status === 'confirmed') { statusText = 'Konfime ✅'; statusClass = 'status-confirmed'; }
-            if (data.delivery_status === 'accepted') { statusText = 'Livrè a sou wout la 🏍️'; statusClass = 'status-accepted'; }
-            
-            $('order-status').textContent = statusText;
-            $('order-status').className = 'status-badge ' + statusClass;
-            $('customer-address').textContent = data.customer_address || 'Adrès pa disponib';
-
-            const points = [];
-
-            if (data.customer_lat && data.customer_lng) {
-                initMap(data.customer_lat, data.customer_lng);
-                points.push([data.customer_lat, data.customer_lng]);
-                
-                if (!customerMarker) {
-                    customerMarker = L.marker([data.customer_lat, data.customer_lng], {icon: createIcon('fa-house', '#00d494')}).addTo(map).bindPopup('Kote Kliyan');
-                }
-            }
-
-            if (data.merchant_lat && data.merchant_lng) {
-                points.push([data.merchant_lat, data.merchant_lng]);
-                if (!merchantMarker) {
-                    merchantMarker = L.marker([data.merchant_lat, data.merchant_lng], {icon: createIcon('fa-store', '#d4a017')}).addTo(map).bindPopup('Boutik ' + (data.merchant_name || 'Machann'));
-                }
-            }
-
-            if (data.driver_lat && data.driver_lng) {
-                points.push([data.driver_lat, data.driver_lng]);
-                if (!driverMarker) {
-                    driverMarker = L.marker([data.driver_lat, data.driver_lng], {icon: createIcon('fa-motorcycle', '#3b82f6')}).addTo(map).bindPopup('Livrè');
-                } else {
-                    driverMarker.setLatLng([data.driver_lat, data.driver_lng]);
-                }
-            }
-
-            if (points.length > 1) {
-                const bounds = L.latLngBounds(points);
-                map.fitBounds(bounds, { padding: [50, 50] });
-            }
-
-        } catch (e) {
-            console.error(e);
-        }
-    }
-
-    fetchTracking();
-    trackingInterval = setInterval(fetchTracking, 5000);
+async function refresh() {
+  if (busy) return;
+  busy = true;
+  try {
+    const res = await fetch('/api/live/track/' + encodeURIComponent(id), { headers: { Authorization: 'Bearer ' + token } });
+    if (res.status === 401) { clearInterval(timer); return toLogin(); }
+    const o = await res.json();
+    if (!res.ok) throw new Error(o.error);
+    const [label, step] = STATUS[o.status];
+    $('title').textContent = 'Kòmand #' + o.id;
+    $('pill').textContent = label; $('pill').className = 'pill ' + o.status;
+    $('total').textContent = Math.round(Number(o.total) || 0).toLocaleString('fr-FR') + ' GDS';
+    [...$('steps').children].forEach((el, i) => el.className = i <= step ? 'on' : '');
+    place('shop', o.merchant && o.merchant.at, '🏪', 'Machann');
+    place('home', o.customer, '🏠', 'Kote ou ye');
+    place('driver', o.driver && o.driver.at, '🛵', 'Livrè');
+    // Ajiste kat la sèlman lè yon nouvo pwen parèt, pou kliyan an ka zoom trankil
+    const keys = Object.keys(markers).sort().join();
+    if (map && keys && keys !== framed) { framed = keys; map.fitBounds(Object.values(markers).map(m => m.getLatLng()), { padding: [40, 40], maxZoom: 15 }); }
+    live(o);
+    const d = o.driver && o.driver.at;
+    if (map && d && follow) map.panTo([d.lat, d.lng]);
+    const notes = [];
+    if (!(o.merchant && o.merchant.at)) notes.push('Machann lan poko pataje kote l ye.');
+    if (o.status === 'road' && !(o.driver && o.driver.at)) notes.push('N ap tann pozisyon livrè a.');
+    $('info').innerHTML = contact('Machann', o.merchant) + contact('Livrè', o.driver) + notes.map(n => `<p class="muted">${n}</p>`).join('');
+    $('info').hidden = !$('info').innerHTML;
+    $('msg').textContent = map ? '' : 'Kat la pa ka chaje.';
+    if (o.status === 'done' || o.status === 'cancel') clearInterval(timer);
+  } catch (e) { $('msg').textContent = e.message || 'Koneksyon an pa bon.'; }
+  finally { busy = false; }
+}
+const setFollow = v => { follow = v; $('follow').textContent = v ? 'Swiv livrè a ✓' : 'Swiv livrè a'; };
+$('follow').onclick = () => { setFollow(!follow); if (follow) refresh(); };
+if (map) map.on('dragstart', () => setFollow(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && token) refresh(); });
+if (id && token) { refresh(); timer = setInterval(refresh, 3000); }
 </script>
 </body>
 </html>

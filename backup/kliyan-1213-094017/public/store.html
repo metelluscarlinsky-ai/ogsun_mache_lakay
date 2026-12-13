@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boutik - OGSUN MACHE LAKAY</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="shop.css">
+    <link rel="stylesheet" href="toast.css">
+    <script src="toast.js" defer></script>
+    <style>
+        body { background: #f8f9fa; color: #111; padding-bottom: 80px; }
+        
+        /* Slider Bannyè Boutik la */
+        .store-slider {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            overflow: hidden;
+            background: #0a3d0a;
+        }
+        .slide {
+            display: none;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0; left: 0;
+        }
+        .slide img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.5; /* Fè imaj la fonse pou tèks la parèt */
+        }
+        .slide-content {
+            position: absolute;
+            top: 50%; left: 20px;
+            transform: translateY(-50%);
+            color: white;
+            z-index: 2;
+            width: 70%;
+        }
+        .slide-content h2 { font-size: 1.5rem; margin-bottom: 5px; text-shadow: 0 2px 5px rgba(0,0,0,0.6); }
+        .slide-content p { font-size: 0.9rem; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+        .fade { animation-name: fade; animation-duration: 1.5s; }
+        @keyframes fade { from {opacity: .4} to {opacity: 1} }
+
+        /* Bouton Pataje a sou kwen an */
+        .share-btn {
+            position: absolute;
+            top: 15px; right: 15px;
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.4);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            z-index: 10;
+        }
+        .share-btn:hover { background: white; color: #0a3d0a; }
+
+        /* Foto Pwofil la */
+        .store-avatar {
+            width: 90px; height: 90px;
+            background: white;
+            border-radius: 50%;
+            border: 4px solid white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.5rem; color: #0a3d0a;
+            margin-top: -45px;
+            margin-left: 20px;
+            position: relative; z-index: 2;
+            overflow: hidden;
+        }
+        .store-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* Enfòmasyon Boutik la */
+        .store-info { padding: 15px 20px; background: white; margin-bottom: 10px; }
+        .store-info h1 { font-size: 1.5rem; margin-bottom: 5px; color: #111; }
+        .store-info p { color: #666; font-size: 0.9rem; margin-bottom: 10px; }
+        .store-info .visit-btn {
+            display: inline-block; background: #0a3d0a; color: white;
+            padding: 8px 18px; border-radius: 20px; text-decoration: none;
+            font-size: 0.85rem; font-weight: bold;
+        }
+
+        /* Pwodui yo */
+        .store-section-title { padding: 15px 20px; font-size: 1.2rem; font-weight: bold; color: #111; display: flex; justify-content: space-between; align-items: center; }
+        .product-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; padding: 0 15px; }
+        @media(min-width: 600px) { .product-grid { grid-template-columns: repeat(3, 1fr); } }
+        @media(min-width: 900px) { .product-grid { grid-template-columns: repeat(4, 1fr); } }
+
+        /* Kat Pwodui */
+        .product-card {
+            background: white; border-radius: 12px; overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08); display: flex; flex-direction: column;
+            text-decoration: none; color: inherit; transition: transform 0.2s;
+        }
+        .product-card:hover { transform: translateY(-3px); box-shadow: 0 5px 15px rgba(0,0,0,0.15); }
+        .product-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-bottom: 1px solid #eee; }
+        .product-info { padding: 10px; display: flex; flex-direction: column; flex: 1; }
+        .product-info h3 { font-size: 0.9rem; color: #333; margin-bottom: 5px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .product-price { font-size: 1.2rem; font-weight: 800; color: #0a3d0a; margin-bottom: 8px; }
+        .product-price small { font-size: 0.7rem; }
+        .add-btn {
+            background: #0a3d0a; color: white; border: none; padding: 8px;
+            border-radius: 8px; font-weight: bold; font-size: 0.85rem;
+            cursor: pointer; margin-top: auto; display: flex; justify-content: center; align-items: center; gap: 5px;
+        }
+        .add-btn:hover { background: #d4a017; color: black; }
+
+        /* Mòd Vigè pou Pataje */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center; }
+        .modal-box { background: white; padding: 25px; border-radius: 15px; width: 90%; max-width: 400px; text-align: center; }
+        .modal-box h3 { color: #0a3d0a; margin-bottom: 15px; }
+        .modal-box input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; margin-bottom: 15px; font-size: 0.9rem; }
+        .modal-box .wa-btn { background: #25d366; color: white; border: none; padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; display: flex; justify-content: center; gap: 10px; }
+        .modal-box .close-btn { background: #eee; color: #333; border: none; padding: 10px; width: 100%; border-radius: 8px; margin-top: 10px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<!-- SLIDER BANNYÈ BOUTIK LA -->
+<div class="store-slider">
+    <button class="share-btn" onclick="openShareModal()"><i class="fa-solid fa-share-nodes"></i> Pataje Boutik</button>
+    <!-- Nou pral jenere slides yo ak JavaScript -->
+</div>
+
+<!-- Foto Pwofil la -->
+<div class="store-avatar" id="store-avatar"><i class="fa-solid fa-store"></i></div>
+
+<!-- Enfòmasyon Boutik la -->
+<div class="store-info">
+    <h1 id="store-name">Chajman...</h1>
+    <p id="store-desc">Byenveni nan boutik nou an. Nou ofri pi bon pwodui ak pi bon pri.</p>
+    <div id="store-website-container" style="display:none; margin-top:10px;">
+        <a href="#" id="store-website" target="_blank" class="visit-btn"><i class="fa-solid fa-globe"></i> Vizite Sit Ofisyèl</a>
+    </div>
+</div>
+
+<!-- Pwodui yo -->
+<div class="store-section-title">
+    <span>Pwodui nan Boutik la (<span id="product-count">0</span>)</span>
+    <i class="fa-solid fa-box-open" style="color:#d4a017;"></i>
+</div>
+<div class="product-grid" id="product-grid">
+    <p style="grid-column: 1/-1; text-align:center; padding:40px; color:#666;">Chajman pwodui...</p>
+</div>
+
+<!-- BAR NAVIGASYON ANBA -->
+<nav class="bottom-nav">
+    <a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i><span>Akèy</span></a>
+    <a href="cart.html" class="nav-item"><i class="fa-solid fa-cart-shopping"></i><span>Panier</span><span class="badge" id="cart-count" hidden>0</span></a>
+    <a href="customer.html" class="nav-item"><i class="fa-solid fa-user"></i><span>Kont</span></a>
+</nav>
+
+<!-- Mòd Vigè pou Pataje -->
+<div class="modal-overlay" id="share-modal">
+    <div class="modal-box">
+        <h3><i class="fa-solid fa-share-nodes"></i> Pataje Boutik la</h3>
+        <p style="font-size:0.9rem; color:#666; margin-bottom:15px;">Kopye lyen sa a epi pataje l ak zanmi w sou WhatsApp oswa lòt rezo.</p>
+        <input type="text" id="share-link" readonly>
+        <button class="wa-btn" onclick="shareWhatsApp()"><i class="fa-brands fa-whatsapp"></i> Pataje sou WhatsApp</button>
+        <button class="close-btn" onclick="closeShareModal()">Fèmen</button>
+    </div>
+</div>
+
+<script>
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const params = new URLSearchParams(window.location.search);
+    const storeId = params.get('id');
+    
+    if (!storeId) { window.location.href = 'index.html'; }
+
+    // 1. Jenere Slider a
+    function buildSlider(merchantName) {
+        const slides = [
+            { img: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', title: 'Byenveni sou ' + merchantName, desc: 'Pi bon pwodui ak pi bon pri.' },
+            { img: 'https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', title: 'Livrezon Rapid', desc: 'Nou livré kòmand ou byen vit.' },
+            { img: 'https://images.unsplash.com/photo-1556740758-90de374c12ad?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', title: 'Sèvis Kliyan', desc: 'Nou la pou w nenpòt lè.' }
+        ];
+        const container = document.querySelector('.store-slider');
+        
+        slides.forEach((s, i) => {
+            const div = document.createElement('div');
+            div.className = 'slide fade';
+            if (i === 0) div.style.display = 'block';
+            div.innerHTML = `
+                <img src="${s.img}" alt="Banner">
+                <div class="slide-content">
+                    <h2>${s.title}</h2>
+                    <p>${s.desc}</p>
+                </div>
+            `;
+            container.appendChild(div);
+        });
+        
+        let current = 0;
+        setInterval(() => {
+            const slideEls = document.querySelectorAll('.slide');
+            if(!slideEls.length) return;
+            slideEls[current].style.display = 'none';
+            current = (current + 1) % slideEls.length;
+            slideEls[current].style.display = 'block';
+        }, 4000);
+    }
+
+    // 2. Chaje enfòmasyon boutik la ak pwodui li yo
+    async function loadStore() {
+        try {
+            const res = await fetch('/api/store/' + storeId);
+            const data = await res.json();
+            
+            if (!data.merchant) throw new Error('Boutik pa jwenn');
+
+            // Mete ajou non ak deskripsyon
+            document.title = data.merchant.name + ' - OGSUN';
+            $('store-name').textContent = data.merchant.name;
+            if (data.merchant.description) $('store-desc').textContent = data.merchant.description;
+            if (data.merchant.avatar_url) {
+                $('store-avatar').innerHTML = `<img src="${esc(data.merchant.avatar_url)}" alt="Avatar">`;
+            }
+
+            // Si gen yon sit wèb
+            if (data.merchant.website_link) {
+                $('store-website-container').style.display = 'block';
+                $('store-website').href = data.merchant.website_link;
+            }
+
+            // Slider a
+            buildSlider(data.merchant.name);
+
+            // Mete ajou kantite pwodui
+            $('product-count').textContent = data.products.length;
+
+            // Trase pwodui yo
+            if (data.products.length === 0) {
+                $('product-grid').innerHTML = '<p style="grid-column: 1/-1; text-align:center; padding:40px; color:#666;">Boutik sa a poko gen pwodui.</p>';
+                return;
+            }
+
+            $('product-grid').innerHTML = data.products.map(p => `
+                <a class="product-card" href="product.html?id=${encodeURIComponent(p.id)}">
+                    <img src="${esc(p.image_url || 'logo.png')}" alt="${esc(p.name)}" onerror="this.src='logo.png'">
+                    <div class="product-info">
+                        <h3>${esc(p.name)}</h3>
+                        <div class="product-price">${parseFloat(p.price).toFixed(2)} <small>GDS</small></div>
+                        <button class="add-btn" onclick='addToCart(event, ${JSON.stringify(p).replace(/'/g, "&#39;")})'>
+                            <i class="fa-solid fa-cart-plus"></i> Ajoute
+                        </button>
+                    </div>
+                </a>
+            `).join('');
+
+        } catch (e) {
+            $('store-name').textContent = 'Erè';
+            $('product-grid').innerHTML = `<p style="grid-column: 1/-1; text-align:center; padding:40px; color:red;">${esc(e.message)}</p>`;
+        }
+    }
+
+    // 3. Fonksyon pou ajoute nan panier
+    window.addToCart = function(event, product) {
+        event.preventDefault();
+        let cart = JSON.parse(localStorage.getItem('ogsun_cart')) || [];
+        const existing = cart.find(item => item.id === product.id);
+        if (existing) existing.quantity += 1;
+        else cart.push({...product, quantity: 1});
+        localStorage.setItem('ogsun_cart', JSON.stringify(cart));
+        
+        const total = cart.reduce((s, i) => s + i.quantity, 0);
+        $('cart-count').textContent = total;
+        $('cart-count').hidden = false;
+        
+        if (typeof Toast !== 'undefined') Toast.success('Pwodui ajoute!');
+    };
+
+    // 4. Fonksyon pou pataje
+    window.openShareModal = function() {
+        $('share-link').value = window.location.href;
+        $('share-modal').style.display = 'flex';
+    };
+    window.closeShareModal = function() { $('share-modal').style.display = 'none'; };
+    window.shareWhatsApp = function() {
+        const text = `Gade bèl boutik sa a sou OGSUN MACHE LAKAY: ${window.location.href}`;
+        window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    };
+
+    function updateCartBadge() {
+        let cart = JSON.parse(localStorage.getItem('ogsun_cart')) || [];
+        const total = cart.reduce((s, i) => s + i.quantity, 0);
+        $('cart-count').textContent = total;
+        $('cart-count').hidden = total === 0;
+    }
+
+    loadStore();
+    updateCartBadge();
+</script>
+</body>
+</html>

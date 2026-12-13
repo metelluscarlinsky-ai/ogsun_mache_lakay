@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ht"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Dashboard Machann</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d1117;color:#fff;margin:0;padding:14px}
+.container{max-width:800px;margin:auto}
+.header{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#161b22;padding:14px;border-radius:12px;border:1px solid #30363d;margin-bottom:14px}
+.header strong{color:#00d494;font-size:1.15rem}.header small{color:#8b949e}
+.header a{text-decoration:none;font-weight:700;color:#00d494;padding:8px}
+.header a.out{color:#ff6b6b}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:15px;margin-bottom:12px;line-height:1.6}
+.card h3{color:#00d494;margin:0 0 10px}
+.muted{color:#8b949e}
+.btn{display:flex;width:100%;justify-content:center;align-items:center;gap:8px;border:0;border-radius:10px;padding:14px;margin-top:10px;font:700 1rem inherit;font-family:inherit;text-decoration:none;cursor:pointer;background:#21262d;color:#fff;border:1px solid #30363d}
+.btn.go{background:#00d494;color:#04150f;border-color:#00d494;box-shadow:0 4px 14px rgba(0,212,148,.35);font-size:1.1rem}
+.btn:disabled{opacity:.55}
+label{display:block;color:#8b949e;font-size:.85rem;margin-top:10px}
+input,select{width:100%;padding:13px;margin-top:4px;border-radius:10px;background:#0d1117;border:1px solid #30363d;color:#fff;font:inherit}
+.item{display:flex;gap:12px;align-items:center;background:#0d1117;padding:10px;margin-top:8px;border-radius:10px;text-decoration:none;color:#fff}
+.item img{width:54px;height:54px;border-radius:8px;object-fit:cover}
+.item b{color:#00d494;display:block}
+</style><link rel="stylesheet" href="/lux.css">
+</head>
+<body>
+<div class="container">
+<div class="header"><div><strong id="shopName">Boutik</strong><br><small id="shopId">ID: </small></div><a href="settings.html" class="btn" style="margin:0 0 12px; background:#30363d; color:white;"><i class="fa-solid fa-gear"></i> Paramèt Boutik</a>
+<a href="login.html" class="out" id="logout"><i class="fa-solid fa-right-from-bracket"></i> Sòti</a></div>
+<a class="btn go" style="margin:0 0 12px" href="orders.html"><i class="fa-solid fa-box"></i> Gade Kòmand Mwen</a>
+
+<button id="shareShopLocationBtn" style="width:100%;background:#d4a017;color:black;border:none;padding:12px;border-radius:8px;font-weight:bold;cursor:pointer;margin-bottom:10px;">
+    <i class="fa-solid fa-location-crosshairs"></i> Pataje Kote Boutik Mwen
+</button>
+
+<div class="card"><h3><i class="fa-solid fa-plus"></i> Ajoute Pwodui</h3>
+<form id="addForm">
+  <label for="pName">Non Pwodui</label><input type="text" id="pName" required>
+  <label for="pPrice">Pri (GDS)</label><input type="number" id="pPrice" min="1" step="any" required>
+  <label for="pCat">Kategori</label><select id="pCat"></select>
+  <label for="pImage">Foto Pwodui (soti nan galri)</label><input type="file" id="pImage" accept="image/*">
+  <button type="submit" class="btn go" id="btn"><i class="fa-solid fa-cloud-arrow-up"></i> Ajoute Pwodui</button>
+</form>
+<div id="msg" style="margin-top:10px;text-align:center"></div>
+</div>
+<div class="card"><h3><i class="fa-solid fa-box-open"></i> Pwodui Mwen</h3><div id="myProducts"><p class="muted">Chajman...</p></div></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token = localStorage.getItem('merchant_token');
+const merchant = JSON.parse(localStorage.getItem('merchant_data') || '{}');
+if (!token) location.href = 'login.html';
+$('shopName').textContent = merchant.name || 'Boutik';
+$('shopId').textContent = 'ID: ' + (merchant.id || '');
+$('logout').onclick = () => { localStorage.removeItem('merchant_token'); localStorage.removeItem('merchant_data'); };
+
+// Bouton pou pataje kote boutik la
+document.getElementById('shareShopLocationBtn').onclick = async () => {
+    if (!navigator.geolocation) return alert('GPS pa sipòte.');
+    const btn = document.getElementById('shareShopLocationBtn');
+    btn.textContent = '⏳ K ap chèche kote boutik la...';
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+        try {
+            await fetch('/api/merchant/location', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+            });
+            btn.textContent = '✅ Kote boutik la anrejistre!';
+            btn.style.background = '#00d494';
+        } catch (e) { alert('Erè: ' + e.message); btn.textContent = '📍 Pataje Kote Boutik Mwen'; }
+    }, () => { alert('Pa ka jwenn GPS.'); btn.textContent = '📍 Pataje Kote Boutik Mwen'; });
+};
+
+async function loadMyProducts() {
+  try {
+    const mine = (await (await fetch('/api/products')).json()).filter(p => p.merchant_id === merchant.id);
+    $('myProducts').innerHTML = mine.map(p => `<a class="item" href="/product.html?id=${encodeURIComponent(p.id)}"><img src="${esc(p.image_url || '/logo.png')}" alt="" onerror="this.onerror=null;this.src='/logo.png'"><span>${esc(p.name)}<b>${esc(p.price)} GDS</b></span></a>`).join('') || '<p class="muted">Pa gen pwodui.</p>';
+  } catch { $('myProducts').innerHTML = '<p class="muted">Erè koneksyon.</p>'; }
+}
+
+async function loadCategories() {
+  try { $('pCat').innerHTML = (await (await fetch('/api/categories')).json()).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join(''); }
+  catch { $('pCat').innerHTML = '<option value="1">Manje</option>'; }
+}
+
+$('addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = $('btn'), msg = $('msg');
+  btn.disabled = true; btn.textContent = 'K ap chaje...'; msg.textContent = '';
+  const form = new FormData();
+  form.append('name', $('pName').value);
+  form.append('price', $('pPrice').value);
+  form.append('category_id', $('pCat').value || '1');
+  form.append('merchant_id', merchant.id);
+  form.append('merchant_phone', merchant.phone);
+  form.append('merchant_name', merchant.name);
+  if ($('pImage').files[0]) form.append('image', $('pImage').files[0]);
+  try {
+    const res = await fetch('/api/merchant/products', { method: 'POST', headers: { 'Authorization': 'Bearer ' + token }, body: form });
+    if (res.status === 401) { location.href = 'login.html'; return; }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Pa ka ajoute');
+    msg.style.color = '#00d494'; msg.textContent = '✅ Pwodui ajoute!';
+    $('addForm').reset(); loadMyProducts();
+  } catch (err) {
+    msg.style.color = '#ff6b6b'; msg.textContent = '❌ ' + (err instanceof TypeError ? 'Erè rezo.' : err.message);
+  }
+  btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Ajoute Pwodui';
+});
+loadCategories();
+loadMyProducts();
+</script>
+</body></html>

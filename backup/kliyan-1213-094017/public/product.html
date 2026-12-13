@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pwodui - OGSUN MACHE LAKAY</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="shop.css">
+<link rel="stylesheet" href="toast.css">
+<script src="toast.js" defer></script>
+<style>
+body{padding-bottom:150px}
+.hero{position:relative;background:#fff;max-width:600px;margin:auto}
+.hero img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.hero .fav{width:44px;height:44px;font-size:1.3rem;top:12px;right:12px}
+.info{max-width:600px;margin:auto}
+.info h1{font-size:1.25rem;line-height:1.35;margin-bottom:8px}
+.price-big{font-size:1.9rem;font-weight:800}
+.price-big small{font-size:.9rem}
+.desc{color:var(--muted);line-height:1.6;white-space:pre-line}
+.qty{display:flex;align-items:center;gap:8px;font-weight:700}
+.qty button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.2rem}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-row">
+    <a class="icon-btn" href="index.html" id="back" aria-label="Retounen"><i class="fa-solid fa-arrow-left"></i></a>
+    <a class="brand" href="index.html">OGSUN</a>
+    <a class="icon-btn" href="cart.html" aria-label="Panier"><i class="fa-solid fa-cart-shopping"></i><span class="badge" data-count hidden>0</span></a>
+  </div>
+</header>
+<main id="main"><p class="empty">Chajman...</p></main>
+
+<div class="sticky-bar" id="bar" hidden>
+  <div class="qty"><button type="button" id="minus" aria-label="Mwens">−</button><span id="qty">1</span><button type="button" id="plus" aria-label="Plis">+</button></div>
+  <button class="btn" id="add"><i class="fa-solid fa-cart-plus"></i> Ajoute nan Panier</button>
+</div>
+
+<nav class="bottom-nav">
+  <a href="index.html" class="nav-item"><i class="fa-solid fa-house"></i><span>Akèy</span></a>
+  <a href="cart.html" class="nav-item"><i class="fa-solid fa-cart-shopping"></i><span>Panier</span><span class="badge" data-count hidden>0</span></a>
+  <a href="customer.html" class="nav-item"><i class="fa-solid fa-user"></i><span>Kont</span></a>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
+const id = new URLSearchParams(location.search).get('id');
+let product = null, qty = 1;
+
+function count() {
+  const n = read('ogsun_cart', []).reduce((s, i) => s + Number(i.quantity || 1), 0);
+  document.querySelectorAll('[data-count]').forEach(b => { b.textContent = n; b.hidden = !n; });
+}
+const favs = () => read('ogsun_favs', []).map(String);
+
+$('minus').onclick = () => $('qty').textContent = qty = Math.max(1, qty - 1);
+$('plus').onclick = () => $('qty').textContent = qty = Math.min(99, qty + 1);
+$('add').onclick = () => {
+  const cart = read('ogsun_cart', []);
+  const found = cart.find(i => String(i.id) === id);
+  if (found) found.quantity = Math.min(99, found.quantity + qty); else cart.push({ ...product, quantity: qty });
+  localStorage.setItem('ogsun_cart', JSON.stringify(cart));
+  count();
+  if (typeof Toast !== 'undefined') Toast.success('Pwodui ajoute!');
+};
+
+(async () => {
+  count();
+  try {
+    const res = await fetch('/api/products');
+    if (!res.ok) throw 0;
+    product = (await res.json()).find(p => String(p.id) === id);
+    if (!product) { $('main').innerHTML = '<p class="empty">Pwodui sa a pa egziste.<br><a href="index.html">Retounen nan Akèy</a></p>'; return; }
+    document.title = product.name + ' - OGSUN';
+    $('main').innerHTML = `
+      <div class="hero">
+        <img src="${esc(product.image_url || 'logo.png')}" alt="${esc(product.name)}" onerror="this.onerror=null;this.src='logo.png'">
+        <button class="fav ${favs().includes(id) ? 'on' : ''}" id="fav" aria-label="Favori"><i class="fa-solid fa-heart"></i></button>
+      </div>
+      <div class="info">
+        <section class="panel">
+          <h1>${esc(product.name)}</h1>
+          <div class="price-big">${Number(product.price).toFixed(2)} <small>GDS</small></div>
+        </section>
+        <section class="panel">
+          <h3><i class="fa-solid fa-store"></i> Vandè: ${esc(product.merchant_name || 'OGSUN')}</h3>
+          ${product.merchant_id ? `<a class="btn green" href="store.html?id=${encodeURIComponent(product.merchant_id)}">Gade Boutik la</a>` : ''}
+        </section>
+        <section class="panel">
+          <h3><i class="fa-solid fa-align-left"></i> Deskripsyon</h3>
+          <p class="desc">${esc(product.description || 'Machann lan poko mete yon deskripsyon pou pwodui sa a.')}</p>
+        </section>
+      </div>`;
+    $('bar').hidden = false;
+    $('fav').onclick = () => {
+      const list = favs().includes(id) ? favs().filter(x => x !== id) : [...favs(), id];
+      localStorage.setItem('ogsun_favs', JSON.stringify(list));
+      $('fav').classList.toggle('on', list.includes(id));
+    };
+  } catch { $('main').innerHTML = '<p class="empty">Erè koneksyon. Rafrechi paj la.</p>'; }
+})();
+</script>
+<script src="/site-settings.js"></script>
+</body>
+</html>
