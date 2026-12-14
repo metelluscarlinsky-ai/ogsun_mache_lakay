@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peman - OGSUN</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}[hidden]{display:none!important}
+body{font-family:system-ui,sans-serif;background:#08080a;color:#f4f0e8;padding:20px 14px 40px}
+main{max-width:440px;margin:auto}
+h1{font:700 2rem Georgia,serif;letter-spacing:6px;color:#d4af5a;text-align:center;margin-bottom:14px}
+h2{font-size:1.05rem;margin-bottom:10px}
+.card{background:#111114;border:1px solid #2a282f;border-radius:16px;padding:16px;margin-bottom:12px}
+.amount{font:700 2rem Georgia,serif;color:#d4af5a}.muted{color:#9a958b;font-size:.9rem;line-height:1.5}
+input{width:100%;padding:13px;margin:6px 0;background:#0a0a0c;border:1px solid #2a282f;border-radius:10px;color:inherit;font:inherit}
+button,.btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;font:700 1rem system-ui,sans-serif;cursor:pointer;margin-top:8px;background:#d4af5a;color:#17120a;text-align:center;text-decoration:none}
+button:disabled{opacity:.5}.pp{background:#ffc439;color:#003087}.mc{background:#e30613;color:#fff}.ghost{background:none;border:1px solid #4a4650;color:#f4f0e8}
+.num{font-size:1.5rem;font-weight:800;letter-spacing:2px;user-select:all}
+#msg{text-align:center;min-height:1.4em;margin:8px 0;color:#e96a6a}#msg.ok{color:#3fbf87;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>OGSUN</h1>
+<p id="msg" role="alert"></p>
+<form class="card" id="find">
+<h2>Peye kòmand ou</h2>
+<input id="oid" placeholder="Nimewo kòmand" required>
+<input id="phone" type="tel" placeholder="Telefòn ou te mete sou kòmand lan" required>
+<button>Kontinye</button>
+</form>
+<div id="pay" hidden>
+<div class="card"><div class="muted" id="title"></div><div class="amount" id="amount"></div></div>
+<p class="card" id="review" hidden>⏳ Nou resevwa prèv ou a. Admin lan ap verifye l.</p>
+<div class="card" id="pp" hidden><h2>PayPal oswa kat</h2><p class="muted" id="usd"></p><button class="pp" id="ppBtn">Peye ak PayPal</button></div>
+<div class="card" id="mc" hidden><h2>MonCash</h2><p class="muted">Konfimasyon an otomatik.</p><button class="mc" id="mcBtn">Peye ak MonCash</button><button class="ghost" id="mcCheck">Mwen fin peye: verifye</button></div>
+<form class="card" id="manual" hidden>
+<h2 id="mTitle"></h2>
+<p class="muted">1. Voye <b class="total"></b> sou nimewo sa a:</p>
+<p class="num" id="num"></p>
+<p class="muted">2. Ekri nimewo tranzaksyon an epi ajoute screenshot la.</p>
+<input id="ref" placeholder="Nimewo tranzaksyon (ID)" required minlength="4">
+<input id="proof" type="file" accept="image/png,image/jpeg,image/webp" required>
+<button id="send">Voye prèv peman an</button>
+</form>
+<button class="ghost" id="useMc" hidden></button>
+</div>
+<a class="btn ghost" href="/index.html">Retounen nan boutik la</a>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search);
+let order = q.get('id') || '', phone = localStorage.getItem('pay_phone') || localStorage.getItem('customer_phone') || '';
+let info = null, method = 'natcash';
+const say = (t, ok) => { $('msg').textContent = t; $('msg').className = ok ? 'ok' : ''; };
+async function post(url, body) {
+  const form = body instanceof FormData;
+  const res = await fetch(url, { method: 'POST', headers: form ? {} : { 'Content-Type': 'application/json' }, body: form ? body : JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Erè sèvè');
+  return data;
+}
+function paid(id) {
+  $('find').hidden = $('pay').hidden = true;
+  say('✅ Peman resevwa! Kòmand #' + id + ' konfime.', true);
+}
+function manual(m) {
+  method = m;
+  const number = m === 'natcash' ? info.natcashNumber : info.moncashNumber;
+  $('manual').hidden = !number;
+  $('mTitle').textContent = (m === 'natcash' ? 'NatCash' : 'MonCash') + ' direk';
+  $('num').textContent = number || '';
+  const other = m === 'natcash' ? info.moncashNumber : info.natcashNumber;
+  $('useMc').hidden = !(other && !info.moncash);
+  $('useMc').textContent = 'Peye ak ' + (m === 'natcash' ? 'MonCash' : 'NatCash') + ' pito';
+}
+async function load() {
+  say('');
+  try {
+    info = await post('/api/pay/info', { id: order, phone });
+    localStorage.setItem('pay_phone', phone);
+    $('find').hidden = true; $('pay').hidden = false;
+    const total = info.amount.toLocaleString('fr-FR') + ' GDS';
+    $('title').textContent = 'Kòmand #' + info.id; $('amount').textContent = total;
+    document.querySelector('.total').textContent = total;
+    $('review').hidden = !info.review;
+    $('pp').hidden = !info.paypal; if (info.paypal) $('usd').textContent = 'W ap peye ' + info.paypal.usd + ' USD';
+    $('mc').hidden = !info.moncash;
+    manual(info.natcashNumber ? 'natcash' : 'moncash');
+    if (!info.paypal && !info.moncash && !info.natcashNumber && !info.moncashNumber) say('Poko gen metòd peman aktive. Kontakte Admin.');
+  } catch (e) { say(e.message); $('find').hidden = false; $('pay').hidden = true; }
+}
+async function go(button, url) {
+  button.disabled = true;
+  try { location.href = (await post(url, { id: order, phone })).url; }
+  catch (e) { say(e.message); button.disabled = false; }
+}
+$('find').onsubmit = e => { e.preventDefault(); order = $('oid').value.replace('#', '').trim(); phone = $('phone').value; load(); };
+$('ppBtn').onclick = () => go($('ppBtn'), '/api/pay/paypal/create');
+$('mcBtn').onclick = () => go($('mcBtn'), '/api/pay/moncash/create');
+$('mcCheck').onclick = async () => { try { paid((await post('/api/pay/moncash/verify', { id: order })).id); } catch (e) { say(e.message); } };
+$('useMc').onclick = () => manual(method === 'natcash' ? 'moncash' : 'natcash');
+$('manual').onsubmit = async e => {
+  e.preventDefault();
+  const form = new FormData();
+  Object.entries({ id: order, phone, method, ref: $('ref').value }).forEach(([k, v]) => form.append(k, v));
+  form.append('proof', $('proof').files[0]);
+  $('send').disabled = true;
+  try { await post('/api/pay/proof', form); $('manual').reset(); await load(); say('Prèv la voye ✓', true); }
+  catch (err) { say(err.message); }
+  $('send').disabled = false;
+};
+$('oid').value = order; $('phone').value = phone;
+(async () => {
+  try {
+    if (q.get('paypal') && q.get('token')) return paid((await post('/api/pay/paypal/capture', { token: q.get('token') })).id);
+    if (q.get('transactionId')) return paid((await post('/api/pay/moncash/verify', { transactionId: q.get('transactionId') })).id);
+  } catch (e) { say(e.message); }
+  if (order && phone) load();
+})();
+</script>
+</body>
+</html>

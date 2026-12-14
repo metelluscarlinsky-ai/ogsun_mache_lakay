@@ -41,7 +41,7 @@ function csv(name, rows) {
 }
 
 (function layout() {
-  const pages = [['dashboard', 'Tablodbò'], ['orders', 'Kòmand'], ['products', 'Pwodui'], ['merchants', 'Machann'], ['drivers', 'Livrè'], ['customers', 'Kliyan'], ['affiliates', 'Afilye'], ['settings', 'Konfigirasyon']];
+  const pages = [['dashboard', 'Tablodbò'], ['orders', 'Kòmand'], ['payments', 'Peman'], ['products', 'Pwodui'], ['merchants', 'Machann'], ['drivers', 'Livrè'], ['customers', 'Kliyan'], ['affiliates', 'Afilye'], ['settings', 'Konfigirasyon']];
   const here = document.body.dataset.page;
   const link = ([p, label]) => `<a href="${p}.html" class="${p === here ? 'active' : ''}">${label}</a>`;
   document.body.insertAdjacentHTML('afterbegin', `<aside class="side" id="side"><div class="logo">OGSUN</div>${pages.map(link).join('')}

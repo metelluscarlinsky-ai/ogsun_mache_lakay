@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ht"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Peman - OGSUN Admin</title>
+<link rel="stylesheet" href="admin.css"></head>
+<body data-page="payments">
+<main>
+<h1>Peman</h1>
+<p class="muted" style="margin-bottom:12px">Verifye lajan an rive sou kont NatCash/MonCash ou <b>anvan</b> w apwouve. Yon screenshot ka fo.</p>
+<div id="list" class="grid"></div>
+</main>
+<script src="admin.js"></script>
+<script>
+const LABEL = { review: ['wait', 'Pou verifye'], paid: ['ok', 'Peye'], rejected: ['bad', 'Rejte'] };
+async function load() {
+  try {
+    const list = await api('/api/admin/payments');
+    list.sort((a, b) => (b.status === 'review') - (a.status === 'review'));
+    $('list').innerHTML = list.map(p => `<div class="card"><div class="line"><b>Kòmand #${esc(p.order_id)}</b><span class="pill ${LABEL[p.status][0]}">${LABEL[p.status][1]}</span></div>
+      <div class="muted">${esc(p.customer_name)} · ${esc(p.customer_phone)}<br>${esc(p.method)} · ID: <b>${esc(p.ref)}</b><br>${date(p.created_at)}</div>
+      <div class="gold-text">${money(p.amount)}</div>
+      ${p.proof ? `<a href="${esc(p.proof)}" target="_blank" rel="noopener"><img src="${esc(p.proof)}" alt="Screenshot peman" style="width:100%;max-height:220px;object-fit:contain;margin-top:8px"></a>` : ''}
+      ${p.status === 'review' ? `<div class="actions"><button class="btn gold" data-do="approve" data-id="${esc(p.id)}">Lajan rive: apwouve</button><button class="btn red" data-do="reject" data-id="${esc(p.id)}">Rejte</button></div>` : ''}</div>`).join('') || '<p class="empty">Pa gen peman.</p>';
+  } catch (e) { note(e.message, true); }
+}
+$('list').onclick = e => {
+  const b = e.target.closest('[data-do]');
+  if (b && confirm(b.dataset.do === 'approve' ? 'Ou verifye lajan an rive? Apwouve?' : 'Rejte peman sa a?')) act(() => api(`/api/admin/payments/${b.dataset.id}/${b.dataset.do}`, 'PUT'), load);
+};
+load(); setInterval(load, 20000);
+</script>
+</body></html>

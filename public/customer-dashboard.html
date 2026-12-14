@@ -39,6 +39,7 @@ async function load() {
       <p class="muted">${o.created_at ? new Date(o.created_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</p>
       <p class="muted">${o.items.map(i => esc(i.name) + ' × ' + esc(i.quantity)).join(', ')}</p>
       <p class="price">${Math.round(Number(o.total) || 0).toLocaleString('fr-FR')} GDS</p>
+      ${o.status === 'wait' ? `<a class="btn" style="margin-bottom:8px" href="pay.html?id=${encodeURIComponent(o.id)}">💳 Peye kounye a</a>` : ''}
       <a class="btn" href="track.html?id=${encodeURIComponent(o.id)}">Swiv Kòmand</a></article>`).join('') || '<p class="empty">Ou poko gen kòmand.</p>';
   } catch (e) { document.getElementById('msg').textContent = 'Koneksyon an pa bon. N ap eseye ankò.'; }
 }

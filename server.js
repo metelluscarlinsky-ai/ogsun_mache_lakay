@@ -61,6 +61,7 @@ const verifyAdmin = (req, res, next) => {
   try { if (jwt.verify(t.replace('Bearer ', ''), JWT_SECRET).role !== 'admin') return res.status(403).json({ error: 'Aksè refize' }); next(); } catch(e) { res.status(401).json({ error: 'Token invalide' }); }
 };
 
+require('./pay-api')(app, supabase, JWT_SECRET);
 require('./push-api')(app, supabase, JWT_SECRET);
 require('./admin-api')(app, supabase, JWT_SECRET);
 
