@@ -3,85 +3,455 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Peman - OGSUN</title>
+<title>Peman Sekirize - OGSUN MACHE LAKAY</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <style>
-*{margin:0;padding:0;box-sizing:border-box}[hidden]{display:none!important}
-body{font-family:system-ui,sans-serif;background:#08080a;color:#f4f0e8;padding:20px 14px 40px}
-main{max-width:440px;margin:auto}
-h1{font:700 2rem Georgia,serif;letter-spacing:6px;color:#d4af5a;text-align:center;margin-bottom:14px}
-h2{font-size:1.05rem;margin-bottom:10px}
-.card{background:#111114;border:1px solid #2a282f;border-radius:16px;padding:16px;margin-bottom:12px}
-.amount{font:700 2rem Georgia,serif;color:#d4af5a}.muted{color:#9a958b;font-size:.9rem;line-height:1.5}
-input,select{width:100%;padding:13px;margin:6px 0;background:#0a0a0c;border:1px solid #2a282f;border-radius:10px;color:inherit;font:inherit}
-button,.btn{display:block;width:100%;border:0;border-radius:12px;padding:15px;font:700 1rem system-ui,sans-serif;cursor:pointer;margin-top:8px;background:#d4af5a;color:#17120a;text-align:center;text-decoration:none}
-button:disabled{opacity:.5}.tranzak{background:#e30613;color:white}.pp{background:#ffc439;color:#003087}
-.ghost{background:none;border:1px solid #4a4650;color:#f4f0e8}
-.num{font-size:1.5rem;font-weight:800;letter-spacing:2px;user-select:all}
-#msg{text-align:center;min-height:1.4em;margin:8px 0;color:#e96a6a}#msg.ok{color:#3fbf87;font-weight:700}
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+  
+  :root {
+    --primary: #0a3d0a;
+    --gold: #d4a017;
+    --gold-light: #f2c14e;
+    --bg-dark: #08080a;
+    --bg-card: #111114;
+    --border: #2a282f;
+    --text: #f4f0e8;
+    --text-muted: #9a958b;
+    --success: #00d494;
+    --danger: #e74c3c;
+  }
+  
+  body {
+    background: var(--bg-dark);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 20px 14px 40px;
+  }
+  
+  .container { max-width: 480px; margin: auto; }
+  
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 30px;
+  }
+  .header .logo {
+    font: 700 2.2rem Georgia, serif;
+    letter-spacing: 8px;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+  .header .subtitle {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+  
+  /* Sekirite Badge */
+  .security-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(0, 212, 148, 0.1);
+    border: 1px solid rgba(0, 212, 148, 0.3);
+    color: var(--success);
+    padding: 10px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 20px;
+  }
+  
+  /* Kart */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 15px;
+  }
+  .card h2 {
+    font-size: 1.1rem;
+    margin-bottom: 15px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card h2 i { color: var(--gold); }
+  
+  /* Montan */
+  .amount-box {
+    text-align: center;
+    padding: 25px;
+    background: linear-gradient(135deg, rgba(212, 160, 23, 0.15), rgba(212, 160, 23, 0.05));
+    border: 1px solid rgba(212, 160, 23, 0.3);
+    border-radius: 14px;
+    margin-bottom: 20px;
+  }
+  .amount-box .label {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-bottom: 5px;
+  }
+  .amount-box .value {
+    font: 700 2.5rem Georgia, serif;
+    color: var(--gold);
+  }
+  .amount-box .currency {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+  
+  /* Fòm */
+  .form-group {
+    margin-bottom: 15px;
+  }
+  .form-group label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+  .form-group input, .form-group select {
+    width: 100%;
+    padding: 14px;
+    background: var(--bg-dark);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 1rem;
+    transition: 0.3s;
+  }
+  .form-group input:focus, .form-group select:focus {
+    outline: none;
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px rgba(212, 160, 23, 0.1);
+  }
+  
+  /* Bouton */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: 0.3s;
+    margin-top: 10px;
+    font-family: inherit;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--primary);
+    box-shadow: 0 4px 15px rgba(212, 160, 23, 0.3);
+  }
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(212, 160, 23, 0.4);
+  }
+  .btn-ghost {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+  
+  /* Coming Soon */
+  .coming-soon {
+    background: rgba(212, 160, 23, 0.1);
+    border: 2px dashed var(--gold);
+    border-radius: 14px;
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 15px;
+  }
+  .coming-soon .icon {
+    font-size: 3rem;
+    color: var(--gold);
+    margin-bottom: 10px;
+  }
+  .coming-soon h3 {
+    color: var(--gold);
+    font-size: 1.2rem;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .coming-soon p {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+  
+  /* Metòd Peman */
+  .methods-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 15px;
+  }
+  .method-card {
+    background: var(--bg-card);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+  .method-card:hover {
+    border-color: var(--gold);
+    transform: translateY(-2px);
+  }
+  .method-card.active {
+    border-color: var(--gold);
+    background: rgba(212, 160, 23, 0.1);
+  }
+  .method-card .icon {
+    font-size: 2rem;
+    margin-bottom: 8px;
+    color: var(--gold);
+  }
+  .method-card .name {
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+  .method-card .status {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .method-card .status.live { color: var(--success); }
+  .method-card .status.soon { color: var(--gold); }
+  
+  /* Enfòmasyon NatCash */
+  .natcash-info {
+    background: rgba(0, 212, 148, 0.05);
+    border: 1px solid rgba(0, 212, 148, 0.3);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 15px;
+  }
+  .natcash-info .number {
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--success);
+    text-align: center;
+    letter-spacing: 2px;
+    user-select: all;
+    margin: 10px 0;
+  }
+  .natcash-info .label {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .natcash-info .steps {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 12px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    line-height: 1.8;
+  }
+  .natcash-info .steps b { color: var(--success); }
+  
+  /* Mesaj */
+  #msg {
+    text-align: center;
+    min-height: 1.5em;
+    margin: 10px 0;
+    font-weight: 600;
+    color: var(--danger);
+  }
+  #msg.ok { color: var(--success); }
+  
+  /* Loading */
+  .spinner {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  
+  /* Footer */
+  .footer {
+    text-align: center;
+    margin-top: 30px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+  .footer a {
+    color: var(--gold);
+    text-decoration: none;
+  }
 </style>
 </head>
 <body>
-<main>
-<h1>OGSUN</h1>
-<p id="msg" role="alert"></p>
-
-<form class="card" id="find">
-<h2>Peye kòmand ou</h2>
-<input id="oid" placeholder="Nimewo kòmand (ID)" required>
-<input id="phone" type="tel" placeholder="Telefòn ou te mete sou kòmand lan" required>
-<button>Kontinye</button>
-</form>
-
-<div id="pay" hidden>
-<div class="card"><div class="muted" id="title"></div><div class="amount" id="amount"></div></div>
-<p class="card" id="review" hidden>⏳ Nou resevwa prèv ou a. Admin lan ap verifye l.</p>
-
-<!-- Opsyon 1: Tranzak NatCash (otomatik) -->
-<div class="card" id="tranzak-box" hidden>
-<h2>💳 Peye ak NatCash (Otomatik)</h2>
-<p class="muted">Ou pral redirije sou paj NatCash la pou w peye. Peman an ap konfime otomatikman.</p>
-<button class="tranzak" id="tranzakBtn">Peye ak NatCash</button>
+<div class="container">
+  
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">OGSUN</div>
+    <div class="subtitle">Peman Sekirize</div>
+  </div>
+  
+  <!-- Badj Sekirite -->
+  <div class="security-badge">
+    <i class="fa-solid fa-lock"></i>
+    <span>Peman ou a pwoteje ak chifraj SSL 256-bit</span>
+  </div>
+  
+  <p id="msg" role="alert"></p>
+  
+  <!-- Fòm pou chèche kòmand -->
+  <form class="card" id="find">
+    <h2><i class="fa-solid fa-magnifying-glass"></i> Jwenn Kòmand Ou</h2>
+    <div class="form-group">
+      <label>Nimewo Kòmand (ID)</label>
+      <input id="oid" placeholder="Ekzanp: 19" required>
+    </div>
+    <div class="form-group">
+      <label>Nimewo Telefòn</label>
+      <input id="phone" type="tel" placeholder="Ekzanp: 55584546" required>
+    </div>
+    <button class="btn btn-primary" type="submit">
+      <i class="fa-solid fa-arrow-right"></i> Kontinye
+    </button>
+  </form>
+  
+  <!-- Seksyon Peman -->
+  <div id="pay" hidden>
+    
+    <!-- Montan -->
+    <div class="amount-box">
+      <div class="label">Kòmand #<span id="orderId"></span></div>
+      <div class="value" id="amount">0</div>
+      <div class="currency">Gourdes Ayisyen (HTG)</div>
+    </div>
+    
+    <!-- Coming Soon Banner -->
+    <div class="coming-soon">
+      <div class="icon"><i class="fa-solid fa-rocket"></i></div>
+      <h3><i class="fa-solid fa-bolt"></i> Peman Otomatik Ap Vini!</h3>
+      <p>Nou ap travay sou yon sistèm peman otomatik ak NatCash, MonCash, ak kat kredi. Li ap disponib trè byento!</p>
+    </div>
+    
+    <!-- Metòd Peman -->
+    <div class="card">
+      <h2><i class="fa-solid fa-credit-card"></i> Chwazi Metòd Peman</h2>
+      <div class="methods-grid">
+        <div class="method-card active" data-method="natcash">
+          <div class="icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
+          <div class="name">NatCash</div>
+          <div class="status live"><i class="fa-solid fa-circle-check"></i> Disponib</div>
+        </div>
+        <div class="method-card" data-method="paypal">
+          <div class="icon"><i class="fa-brands fa-paypal"></i></div>
+          <div class="name">PayPal</div>
+          <div class="status live"><i class="fa-solid fa-circle-check"></i> Disponib</div>
+        </div>
+        <div class="method-card" data-method="moncash">
+          <div class="icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
+          <div class="name">MonCash</div>
+          <div class="status soon"><i class="fa-solid fa-clock"></i> Ap vini</div>
+        </div>
+        <div class="method-card" data-method="card">
+          <div class="icon"><i class="fa-solid fa-credit-card"></i></div>
+          <div class="name">Kat Kredi</div>
+          <div class="status soon"><i class="fa-solid fa-clock"></i> Ap vini</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- Enfòmasyon NatCash -->
+    <div class="natcash-info" id="natcash-info">
+      <div class="label">Voye lajan sou nimewo NatCash sa a:</div>
+      <div class="number">32924776</div>
+      <div class="steps">
+        <strong>Etap 1:</strong> Louvri aplikasyon NatCash ou<br>
+        <strong>Etap 2:</strong> Chwazi "Voye Lajan"<br>
+        <strong>Etap 3:</strong> Mete nimewo <b>32924776</b><br>
+        <strong>Etap 4:</strong> Mete montan <b id="manualAmount">0 GDS</b><br>
+        <strong>Etap 5:</strong> Konfime epi pran screenshot a
+      </div>
+    </div>
+    
+    <!-- Enfòmasyon PayPal -->
+    <div class="natcash-info" id="paypal-info" hidden style="background: rgba(0, 48, 135, 0.1); border-color: rgba(0, 48, 135, 0.3);">
+      <div class="label">Voye lajan sou kont PayPal sa a:</div>
+      <div class="number" style="font-size: 1rem; color: #0070ba;">carlinskyberlinemetellus@gmail.com</div>
+      <div class="steps">
+        <strong>Etap 1:</strong> Louvri PayPal ou<br>
+        <strong>Etap 2:</strong> Chwazi "Send Money"<br>
+        <strong>Etap 3:</strong> Mete imèl sa a<br>
+        <strong>Etap 4:</strong> Mete montan an epi konfime
+      </div>
+    </div>
+    
+    <!-- Fòm pou voye prèv -->
+    <form class="card" id="manual">
+      <h2><i class="fa-solid fa-receipt"></i> Konfime Peman Ou</h2>
+      <div class="form-group">
+        <label>Nimewo Tranzaksyon (ID)</label>
+        <input id="ref" placeholder="Ekzanp: TXN123456" required minlength="4">
+      </div>
+      <div class="form-group">
+        <label>Screenshot Peman an</label>
+        <input id="proof" type="file" accept="image/png,image/jpeg,image/webp" required>
+      </div>
+      <button class="btn btn-primary" id="send" type="submit">
+        <i class="fa-solid fa-cloud-arrow-up"></i> Voye Prèv Peman an
+      </button>
+    </form>
+    
+  </div>
+  
+  <!-- Footer -->
+  <div class="footer">
+    <p><i class="fa-solid fa-shield-halved"></i> Peman ou a an sekirite ak OGSUN MACHE LAKAY</p>
+    <p style="margin-top: 8px;"><a href="/index.html"><i class="fa-solid fa-arrow-left"></i> Retounen nan boutik la</a></p>
+  </div>
+  
 </div>
-
-<!-- Opsyon 2: Manyèl -->
-<form class="card" id="manual">
-<h2>Chwazi Metòd Peman Manyèl</h2>
-<select id="method">
-  <option value="natcash">NatCash (32924776)</option>
-  <option value="paypal">PayPal (carlinskyberlinemetellus@gmail.com)</option>
-</select>
-
-<div id="natcash-info" class="card" style="background:#1a1a1f">
-<p class="muted">1. Voye <b class="total"></b> sou nimewo NatCash sa a:</p>
-<p class="num">32924776</p>
-</div>
-
-<div id="paypal-info" class="card" style="background:#1a1a1f" hidden>
-<p class="muted">1. Voye <b class="total"></b> sou kont PayPal sa a:</p>
-<p class="num" style="font-size:1rem;word-break:break-all">carlinskyberlinemetellus@gmail.com</p>
-</div>
-
-<p class="muted">2. Ekri nimewo tranzaksyon an epi ajoute screenshot la.</p>
-<input id="ref" placeholder="Nimewo tranzaksyon (ID)" required minlength="4">
-<input id="proof" type="file" accept="image/png,image/jpeg,image/webp" required>
-<button id="send">Voye prèv peman an</button>
-</form>
-</div>
-
-<a class="btn ghost" href="/index.html">Retounen nan boutik la</a>
-</main>
 
 <script>
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 let order = q.get('id') || '', phone = localStorage.getItem('pay_phone') || '';
-let info = null;
+let info = null, method = 'natcash';
 
 const say = (t, ok) => { $('msg').textContent = t; $('msg').className = ok ? 'ok' : ''; };
 
 async function post(url, body) {
   const form = body instanceof FormData;
-  const res = await fetch(url, { method: 'POST', headers: form ? {} : { 'Content-Type': 'application/json' }, body: form ? body : JSON.stringify(body) });
+  const res = await fetch(url, { 
+    method: 'POST', 
+    headers: form ? {} : { 'Content-Type': 'application/json' }, 
+    body: form ? body : JSON.stringify(body) 
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Erè sèvè');
   return data;
@@ -90,25 +460,18 @@ async function post(url, body) {
 async function load() {
   say('');
   try {
-    // Verifye si Tranzak disponib
-    let tranzakInfo = null;
-    try {
-      tranzakInfo = await post('/api/tranzak/info', { id: order, phone });
-    } catch (e) { /* Tranzak pa disponib */ }
-    
-    info = tranzakInfo || await post('/api/pay/info', { id: order, phone });
+    info = await post('/api/pay/info', { id: order, phone });
     localStorage.setItem('pay_phone', phone);
     $('find').hidden = true;
     $('pay').hidden = false;
     
     const total = Number(info.amount).toLocaleString('fr-FR') + ' GDS';
-    $('title').textContent = 'Kòmand #' + info.id;
-    $('amount').textContent = total;
-    document.querySelectorAll('.total').forEach(el => el.textContent = total);
+    $('orderId').textContent = info.id;
+    $('amount').textContent = Number(info.amount).toLocaleString('fr-FR');
+    $('manualAmount').textContent = total;
     
-    // Montre Tranzak si li disponib
-    if (info.tranzak_available) {
-      $('tranzak-box').hidden = false;
+    if (info.review) {
+      say('Prèv ou a voye deja. Admin lan ap verifye.', true);
     }
   } catch (e) {
     say(e.message);
@@ -124,50 +487,42 @@ $('find').onsubmit = e => {
   load();
 };
 
-$('method').onchange = () => {
-  const m = $('method').value;
-  $('natcash-info').hidden = m !== 'natcash';
-  $('paypal-info').hidden = m !== 'paypal';
-};
+document.querySelectorAll('.method-card').forEach(card => {
+  card.onclick = () => {
+    const m = card.dataset.method;
+    if (m === 'moncash' || m === 'card') {
+      say('Metòd sa a ap disponib trè byento!', false);
+      return;
+    }
+    method = m;
+    document.querySelectorAll('.method-card').forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+    
+    $('natcash-info').hidden = m !== 'natcash';
+    $('paypal-info').hidden = m !== 'paypal';
+  };
+});
 
-// Bouton Tranzak
-$('tranzakBtn').onclick = async () => {
-  const btn = $('tranzakBtn');
-  btn.disabled = true;
-  btn.textContent = '⏳ K ap kreye peman...';
-  try {
-    const data = await post('/api/tranzak/create', { order_id: order, phone });
-    // Sovve transaction_id pou verifye apre
-    localStorage.setItem('tranzak_tx', data.transaction_id);
-    localStorage.setItem('tranzak_order', order);
-    // Redirije sou paj NatCash la
-    window.location.href = data.payment_url;
-  } catch (e) {
-    say('❌ ' + e.message);
-    btn.disabled = false;
-    btn.textContent = 'Peye ak NatCash';
-  }
-};
-
-// Manyèl
 $('manual').onsubmit = async e => {
   e.preventDefault();
   const form = new FormData();
   form.append('id', order);
   form.append('phone', phone);
-  form.append('method', $('method').value);
+  form.append('method', method);
   form.append('ref', $('ref').value);
   form.append('proof', $('proof').files[0]);
   $('send').disabled = true;
+  $('send').innerHTML = '<span class="spinner"></span> K ap voye...';
   try {
     await post('/api/pay/proof', form);
     $('manual').reset();
     await load();
-    say('✅ Prèv la voye! Admin lan ap verifye.', true);
+    say('Prèv la voye! Admin lan ap verifye.', true);
   } catch (err) {
-    say('❌ ' + err.message);
+    say('Erè: ' + err.message);
   }
   $('send').disabled = false;
+  $('send').innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Voye Prèv Peman an';
 };
 
 $('oid').value = order;
