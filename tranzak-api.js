@@ -6,16 +6,13 @@ module.exports = function(app, supabase, JWT_SECRET) {
   const BASE_URL = 'https://api.tranzak.co/api/gateway/v1';
   const IS_TEST = (API_KEY || '').startsWith('tk_test_');
 
-  if (!API_KEY) {
-    console.warn('TRANZAK_API_KEY pa konfigire');
-  } else {
-    console.log('Tranzak mache an mode ' + (IS_TEST ? 'TES' : 'LIVE'));
-  }
+  if (!API_KEY) console.warn('TRANZAK_API_KEY pa konfigire');
+  else console.log('Tranzak mache an mode ' + (IS_TEST ? 'TES' : 'LIVE'));
 
   const client = axios.create({
     baseURL: BASE_URL,
     headers: {
-      'Authorization': 'Bearer ' + API_KEY,
+      'X-API-Key': API_KEY,
       'Content-Type': 'application/json'
     },
     timeout: 15000
@@ -31,23 +28,44 @@ module.exports = function(app, supabase, JWT_SECRET) {
     return run(supabase.from('orders').select('*').eq('id', id).maybeSingle());
   };
 
+  function statusIsPending(s) {
+    if (s === null || s === undefined) return false;
+    return String(s).trim().toLowerCase() === 'pending';
+  }
+
+  function phoneMatch(a, b) {
+    const p1 = String(a || '').replace(/D/g, '');
+    const p2 = String(b || '').replace(/D/g, '');
+    if (!p1 || !p2) return false;
+    if (p1 === p2) return true;
+    if (p1.length >= 8 && p2.length >= 8 && p1.slice(-8) === p2.slice(-8)) return true;
+    return false;
+  }
+
   app.post('/api/tranzak/create', async function(req, res) {
     try {
       if (!API_KEY) return res.status(503).json({ error: 'Tranzak pa aktif' });
+      
       const order_id = req.body.order_id;
       const phone = req.body.phone;
-      const order = await getOrder(order_id);
-      if (!order) return res.status(404).json({ error: 'Komand pa jwenn' });
-      if (order.status !== 'pending') return res.status(409).json({ error: 'Komand sa a pa ap tann peman' });
+      if (!order_id) return res.status(400).json({ error: 'order_id obligatwa' });
       
-      const p1 = String(phone || '').replace(/D/g, '');
-      const p2 = String(order.customer_phone || '').replace(/D/g, '');
-      if (!p1 || (p1 !== p2 && p1 !== p2.slice(-8))) {
+      const order = await getOrder(order_id);
+      if (!order) return res.status(404).json({ error: 'Komand pa jwenn (ID: ' + order_id + ')' });
+      
+      if (!statusIsPending(order.status)) {
+        return res.status(409).json({ 
+          error: 'Komand sa a pa ap tann peman (status: ' + order.status + ')',
+          current_status: order.status
+        });
+      }
+      
+      if (!phoneMatch(phone, order.customer_phone)) {
         return res.status(403).json({ error: 'Telefon pa bon' });
       }
       
       const amount = Math.round(Number(order.total || 0));
-      if (amount < 20) return res.status(400).json({ error: 'Minimom 20 HTG' });
+      if (amount < 20) return res.status(400).json({ error: 'Minimom 20 HTG (ou gen ' + amount + ')' });
       
       const payload = {
         amount: amount,
@@ -61,7 +79,7 @@ module.exports = function(app, supabase, JWT_SECRET) {
       const r = await client.post('/payments', payload);
       const data = r.data;
       
-      if (!data.success) return res.status(500).json({ error: 'Tranzak pa aksepte' });
+      if (!data.success) return res.status(500).json({ error: 'Tranzak pa aksepte', details: data });
       
       await run(supabase.from('payments').insert([{
         order_id: String(order.id),
@@ -80,7 +98,7 @@ module.exports = function(app, supabase, JWT_SECRET) {
         status: data.status
       });
     } catch (e) {
-      console.error('tranzak create:', e.message);
+      console.error('tranzak create:', e.response ? e.response.data : e.message);
       res.status(500).json({ error: 'Ere Tranzak: ' + e.message });
     }
   });
@@ -106,7 +124,6 @@ module.exports = function(app, supabase, JWT_SECRET) {
         res.json({ success: true, status: data.status || 'processing' });
       }
     } catch (e) {
-      console.error('tranzak verify:', e.message);
       res.status(500).json({ error: 'Ere verifye: ' + e.message });
     }
   });
@@ -124,7 +141,6 @@ module.exports = function(app, supabase, JWT_SECRET) {
       }
       res.json({ received: true });
     } catch (e) {
-      console.error('webhook:', e.message);
       res.status(500).json({ error: 'Ere' });
     }
   });
@@ -133,9 +149,7 @@ module.exports = function(app, supabase, JWT_SECRET) {
     try {
       const order = await getOrder(req.body.id);
       if (!order) return res.status(404).json({ error: 'Komand pa jwenn' });
-      const p1 = String(req.body.phone || '').replace(/D/g, '');
-      const p2 = String(order.customer_phone || '').replace(/D/g, '');
-      if (!p1 || (p1 !== p2 && p1 !== p2.slice(-8))) {
+      if (!phoneMatch(req.body.phone, order.customer_phone)) {
         return res.status(403).json({ error: 'Telefon pa bon' });
       }
       res.json({
