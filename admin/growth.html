@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ht"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Kwasans - OGSUN Admin</title>
+<link rel="stylesheet" href="admin.css"></head>
+<body data-page="growth">
+<main>
+<h1>Kwasans</h1>
+
+<div class="card" style="margin-bottom:14px">
+<div class="line"><b>Paj Bon Ane 2027</b><span class="pill" id="nyPill"></span></div>
+<p class="muted" style="margin:8px 0">Kliyan wè paj la yon sèl fwa. Otomatik = 1 rive 15 janvye 2027. Kòd rabè a se BONANE2027 (10%).</p>
+<div class="actions"><button class="btn gold" data-ny="on">Aktive Bon Ane</button><button class="btn" data-ny="auto">Otomatik</button><button class="btn red" data-ny="off">Dezaktive</button></div>
+<a class="muted" href="/new-year.html?preview=1" target="_blank" rel="noopener">Gade paj la</a>
+</div>
+
+<div class="card" style="margin-bottom:14px"><b>Kòd rabè</b><div id="promos" style="margin-top:8px"></div></div>
+
+<div class="card" style="margin-bottom:14px"><b>Parrainage</b>
+<p class="muted" id="sum" style="margin:6px 0"></p>
+<div id="refs"></div></div>
+</main>
+<script src="admin.js"></script>
+<script>
+const MODE = { on: ['ok', 'Aktif'], off: ['bad', 'Dezaktive'], auto: ['wait', 'Otomatik'] };
+async function loadNy() {
+  const d = await api('/api/admin/newyear');
+  const m = MODE[d.mode]; $('nyPill').className = 'pill ' + m[0];
+  $('nyPill').textContent = m[1] + (d.mode === 'auto' ? (d.active_now ? ' (ap parèt kounye a)' : ' (pa nan peryòd la)') : '');
+}
+async function loadPromos() {
+  const l = await api('/api/admin/promos');
+  $('promos').innerHTML = l.map(p => `<div class="line" style="padding:8px 0;border-bottom:1px solid #2a282f"><span><b>${esc(p.code)}</b> · ${esc(p.percent)}% · ${esc(p.used || 0)}${p.max_uses ? '/' + esc(p.max_uses) : ''} itilizasyon<br><span class="muted">${date(p.starts_at)} → ${date(p.ends_at)}</span></span><button class="btn ${p.active === false ? 'gold' : 'red'}" data-promo="${esc(p.code)}" data-state="${p.active === false ? 'on' : 'off'}">${p.active === false ? 'Aktive' : 'Dezaktive'}</button></div>`).join('') || '<p class="muted">Pa gen kòd.</p>';
+}
+async function loadRefs() {
+  const d = await api('/api/admin/referrals');
+  $('sum').textContent = `${d.referrals.length} parrainage · ${d.customers} kliyan · ${money(d.total_credit)} kredi nan men kliyan yo`;
+  $('refs').innerHTML = d.referrals.map(r => `<div class="line" style="padding:8px 0;border-bottom:1px solid #2a282f"><span>${esc(r.referrer_name)} <span class="muted">(${esc(r.referrer_phone)})</span> → ${esc(r.referred_name)}<br><span class="muted">${esc(r.code)} · ${date(r.created_at)}</span></span><b>${money(r.reward)}</b></div>`).join('') || '<p class="muted">Pa gen parrainage ankò.</p>';
+}
+const all = () => Promise.all([loadNy(), loadPromos(), loadRefs()]).catch(e => note(e.message, true));
+document.body.onclick = e => {
+  const n = e.target.closest('[data-ny]'), p = e.target.closest('[data-promo]');
+  if (n) act(() => api('/api/admin/newyear', 'PUT', { mode: n.dataset.ny }), all);
+  if (p) act(() => api(`/api/admin/promos/${encodeURIComponent(p.dataset.promo)}/${p.dataset.state}`, 'PUT'), all);
+};
+all();
+</script>
+</body></html>

@@ -62,6 +62,7 @@ const verifyAdmin = (req, res, next) => {
 };
 
 
+require('./janvye-api')(app, supabase, JWT_SECRET);
 require('./pay-api')(app, supabase, JWT_SECRET);
 require('./tranzak-api')(app, supabase, JWT_SECRET);
 require('./push-api')(app, supabase, JWT_SECRET);

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bon Ane 2027 - OGSUN</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
+<style>
+:root{--gold:#d4a017;--gold2:#f3dc9a}
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;background:radial-gradient(700px 500px at 50% 0,rgba(212,160,23,.28),transparent),#08080a;color:#f4f0e8;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px 18px;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.spark{position:fixed;width:4px;height:4px;border-radius:50%;background:var(--gold2);box-shadow:0 0 10px 2px var(--gold);opacity:0;animation:tw 3s ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.4)}}
+main{position:relative;max-width:460px;width:100%;text-align:center;animation:up .9s ease both}
+@keyframes up{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+.logo{letter-spacing:8px;color:var(--gold);font:700 1rem 'Cormorant Garamond',Georgia,serif}
+h1{font:700 clamp(3rem,15vw,5rem) 'Cormorant Garamond',Georgia,serif;line-height:1;margin:14px 0;background:linear-gradient(180deg,var(--gold2),var(--gold) 55%,#8c6a10);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 40px rgba(212,160,23,.25)}
+h1 small{display:block;font-size:.5em;letter-spacing:6px}
+p.msg{color:#cfc9bd;line-height:1.6;margin:0 auto 22px;max-width:380px}
+.gift{border:1px solid rgba(212,160,23,.5);background:rgba(17,17,20,.75);border-radius:20px;padding:20px;margin-bottom:20px;backdrop-filter:blur(8px)}
+.gift svg{width:38px;height:38px;fill:none;stroke:var(--gold);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.gift b{display:block;margin:6px 0 4px}.gift small{color:#9a958b}
+.code{font:700 1.9rem 'Cormorant Garamond',Georgia,serif;letter-spacing:4px;color:var(--gold2);border:1px dashed var(--gold);border-radius:12px;padding:10px;margin:12px 0;cursor:pointer;user-select:all}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:16px;font:700 1.05rem system-ui,sans-serif;cursor:pointer;text-decoration:none;background:linear-gradient(135deg,var(--gold2),var(--gold) 50%,#a87d14);color:#17120a}
+.close{position:fixed;top:14px;right:14px;z-index:5;background:rgba(17,17,20,.8);border:1px solid #4a4650;color:#f4f0e8;border-radius:30px;padding:9px 16px;cursor:pointer;font:600 .9rem system-ui,sans-serif;display:flex;gap:6px;align-items:center}
+.close svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.copied{color:#3fbf87;min-height:1.3em;font-size:.9rem}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button class="close" id="close"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>Fèmen</button>
+<main>
+<div class="logo">OGSUN MACHE LAKAY</div>
+<h1><small>BON ANE</small>2027</h1>
+<p class="msg">Mèsi paske w fè OGSUN MACHE LAKAY fè pati ane w. Nou pwomèt w pi bon sèvis nan 2027!</p>
+<div class="gift">
+<svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7S9 7 8 5s1-3 2-3 2 2 2 5zM12 7s3 0 4-2-1-3-2-3-2 2-2 5z"/></svg>
+<b>Yon ti kado pou ou: 10% rabè</b>
+<div class="code" id="code" title="Peze pou kopye">BONANE2027</div>
+<div class="copied" id="copied"></div>
+<small>Valab pou tout mwa janvye. Antre kòd la sou paj peman an.</small>
+</div>
+<a class="btn" id="go" href="/index.html">Pwofite Ofè a</a>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+try { localStorage.setItem('ogsun_newyear_2027', '1'); } catch (e) {}
+const leave = () => location.replace('/index.html');
+$('close').onclick = leave;
+$('code').onclick = () => { navigator.clipboard && navigator.clipboard.writeText('BONANE2027').then(() => $('copied').textContent = 'Kòd la kopye.', () => {}); };
+// Si admin lan dezaktive paj la, kliyan an pa wè l (sof ak ?preview=1)
+if (!new URLSearchParams(location.search).get('preview')) fetch('/api/public/newyear').then(r => r.json()).then(d => { if (!d.enabled) leave(); }).catch(() => {});
+// Ekla
+for (let i = 0; i < 26; i++) { const s = document.createElement('i'); s.className = 'spark'; s.style.cssText = `left:${Math.random() * 100}%;top:${Math.random() * 100}%;animation-delay:${Math.random() * 3}s;animation-duration:${2 + Math.random() * 3}s`; document.body.appendChild(s); }
+// Flakon (confetti)
+const cv = $('c'), ctx = cv.getContext('2d'); let W, H;
+const size = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; }; size(); addEventListener('resize', size);
+const colors = ['#f3dc9a', '#d4a017', '#ffffff', '#b08a38', '#3fbf87'];
+const bits = Array.from({ length: 140 }, () => ({ x: Math.random() * innerWidth, y: -Math.random() * innerHeight, w: 5 + Math.random() * 6, h: 8 + Math.random() * 8, vy: 2 + Math.random() * 3, vx: -1 + Math.random() * 2, r: Math.random() * 6, vr: -.15 + Math.random() * .3, c: colors[Math.random() * colors.length | 0] }));
+const t0 = performance.now();
+(function tick(now) {
+  ctx.clearRect(0, 0, W, H);
+  const alive = now - t0 < 9000;
+  bits.forEach(b => { b.x += b.vx; b.y += b.vy; b.r += b.vr; if (b.y > H + 20 && alive) { b.y = -20; b.x = Math.random() * W; }
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore(); });
+  if (alive || bits.some(b => b.y < H + 20)) requestAnimationFrame(tick);
+})(t0);
+</script>
+</body>
+</html>

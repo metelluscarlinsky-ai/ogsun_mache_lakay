@@ -4,10 +4,29 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Kòmand Mwen - OGSUN</title>
+<title>Kont Mwen - OGSUN</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap">
 <link rel="stylesheet" href="/customer.css">
 <link rel="stylesheet" href="/customer-bg.css">
+<style>
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;display:flex;align-items:center;gap:7px;background:none;border:1px solid var(--line);color:var(--muted);border-radius:30px;padding:9px 15px;font:600 .88rem system-ui,sans-serif;cursor:pointer}
+.tab.on{background:rgba(212,175,90,.14);border-color:var(--gold);color:var(--gold)}
+.tab svg{width:17px;height:17px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat{background:linear-gradient(160deg,#151518,#0f0f12);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat small{color:var(--muted);display:block}.stat b{font:700 1.6rem var(--serif);color:var(--gold)}
+.mini{display:inline-flex;align-items:center;gap:6px;width:auto;padding:10px 14px;font-size:.88rem}
+.two{display:flex;gap:8px;flex-wrap:wrap}
+.ghost{background:none;border:1px solid var(--line);color:var(--text)}
+.del{background:none;border:0;color:var(--red);cursor:pointer;padding:6px}
+.fav{display:flex;gap:12px;align-items:center}
+.fav img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#0a0a0c;flex:none}
+.code{font:700 1.8rem var(--serif);letter-spacing:3px;color:var(--gold);text-align:center;border:1px dashed var(--gold);border-radius:12px;padding:14px;margin:12px 0;user-select:all}
+input.in,textarea.in{width:100%;background:#0a0a0c;border:1px solid var(--line);border-radius:12px;color:var(--text);font:inherit;padding:13px;margin-bottom:10px}
+input.in:focus,textarea.in:focus{outline:0;border-color:var(--gold)}
+.note{color:var(--ok);min-height:1.3em;margin:6px 0}.note.bad{color:var(--red)}
+</style>
 </head>
 <body>
 <header>
@@ -15,35 +34,131 @@
 <button class="out" id="out"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg>Dekonekte</button>
 </header>
 <main>
-<div class="row" style="margin-bottom:14px"><b>Kòmand mwen yo</b><a href="/index.html">+ Nouvo kòmand</a></div>
-<p class="msg" id="msg"></p>
-<div id="list"><p class="empty">Ap chaje...</p></div>
+<div class="stats">
+<div class="stat"><small>Pwen fidelite</small><b id="pts">0</b></div>
+<div class="stat"><small>Kredi disponib</small><b id="cr">0 GDS</b></div>
+</div>
+<nav class="tabs" id="tabs">
+<button class="tab on" data-t="orders"><svg viewBox="0 0 24 24"><path d="M6 3h12l2 5v13H4V8z"/><path d="M4 8h16M9 12h6"/></svg>Kòmand</button>
+<button class="tab" data-t="favs"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/></svg>Favori</button>
+<button class="tab" data-t="addr"><svg viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Adrès</button>
+<button class="tab" data-t="ref"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c.6-3.5 3.2-5.5 7-5.5M17 8v6M14 11h6"/></svg>Zanmi</button>
+</nav>
+<p class="note" id="msg" role="alert"></p>
+
+<section id="orders"><div class="row" style="margin-bottom:14px"><b>Kòmand mwen yo</b><a href="/index.html">+ Nouvo kòmand</a></div><div id="list"><p class="empty">Ap chaje...</p></div></section>
+
+<section id="favs" hidden><div id="favList"><p class="empty">Ap chaje...</p></div></section>
+
+<section id="addr" hidden>
+<article class="card">
+<b>Ajoute yon adrès</b>
+<input class="in" id="aLabel" maxlength="30" placeholder="Non (Kay, Travay...)" style="margin-top:10px">
+<textarea class="in" id="aText" rows="2" maxlength="250" placeholder="Adrès konplè ak pwen referans"></textarea>
+<div class="two"><button class="btn mini" id="aSave">Sove adrès la</button><button class="btn mini ghost" id="aGps"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Mete pozisyon mwen</button></div>
+<p class="muted" id="aGpsOk"></p>
+</article>
+<div id="addrList"></div>
+</section>
+
+<section id="ref" hidden>
+<article class="card">
+<b>Mennen yon zanmi</b>
+<p class="muted" style="margin-top:6px">Lè yon nouvo kliyan enskri ak kòd ou a, <b id="rw">100</b> GDS kredi pou ou tou de.</p>
+<div class="code" id="myCode">...</div>
+<div class="two"><a class="btn mini" id="wa" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-4-7.5L21 3l-1.5 4.5A9 9 0 0 1 21 12z"/></svg>Voye sou WhatsApp</a><button class="btn mini ghost" id="copy">Kopye kòd la</button></div>
+</article>
+<article class="card"><b>Zanmi ou yo mennen</b><div id="refList" style="margin-top:8px"></div></article>
+</section>
 </main>
 <script>
+const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STATUS = { wait: 'Ap tann', ok: 'Konfime', road: 'Livrè sou wout', done: 'Livre', cancel: 'Anile' };
 const token = localStorage.getItem('customer_token');
 function out() { ['customer_token', 'customer_name', 'customer_phone'].forEach(k => localStorage.removeItem(k)); location.replace('customer-login.html'); }
 if (!token) location.replace('customer-login.html');
-document.getElementById('who').textContent = localStorage.getItem('customer_name') || '';
-document.getElementById('out').onclick = out;
-async function load() {
+$('who').textContent = localStorage.getItem('customer_name') || '';
+$('out').onclick = out;
+const say = (t, bad) => { $('msg').textContent = t; $('msg').className = 'note' + (bad ? ' bad' : ''); clearTimeout(say.t); say.t = setTimeout(() => $('msg').textContent = '', 3500); };
+async function api(url, method, body) {
+  const res = await fetch(url, { method: method || 'GET', headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401) return out();
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data === null) throw new Error((data && data.error) || 'Koneksyon an pa bon.');
+  return data;
+}
+const money = n => Math.round(Number(n) || 0).toLocaleString('fr-FR') + ' GDS';
+
+// ----- onglè -----
+let tab = 'orders';
+function show(t) {
+  tab = t;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  ['orders', 'favs', 'addr', 'ref'].forEach(s => $(s).hidden = s !== t);
+  if (t === 'favs') loadFavs(); if (t === 'addr') loadAddr();
+  history.replaceState(null, '', '#' + t);
+}
+$('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) show(b.dataset.t); };
+
+// ----- kòmand -----
+async function loadOrders() {
   try {
-    const res = await fetch('/api/customer/orders', { headers: { Authorization: 'Bearer ' + token } });
-    if (res.status === 401) return out();
-    const orders = await res.json();
-    if (!res.ok) throw new Error(orders.error);
-    document.getElementById('msg').textContent = '';
-    document.getElementById('list').innerHTML = orders.map(o => `<article class="card">
-      <div class="row"><b>Kòmand #${esc(o.id)}</b><span class="pill ${o.status}">${STATUS[o.status]}</span></div>
+    const orders = await api('/api/customer/orders');
+    $('list').innerHTML = orders.map(o => `<article class="card">
+      <div class="row"><b>Kòmand #${esc(o.id)}</b><span class="pill ${esc(o.status)}">${STATUS[o.status] || ''}</span></div>
       <p class="muted">${o.created_at ? new Date(o.created_at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</p>
       <p class="muted">${o.items.map(i => esc(i.name) + ' × ' + esc(i.quantity)).join(', ')}</p>
-      <p class="price">${Math.round(Number(o.total) || 0).toLocaleString('fr-FR')} GDS</p>
-      ${o.status === 'wait' ? `<a class="btn" style="margin-bottom:8px" href="pay.html?id=${encodeURIComponent(o.id)}">💳 Peye kounye a</a>` : ''}
-      <a class="btn" href="track.html?id=${encodeURIComponent(o.id)}">Swiv Kòmand</a></article>`).join('') || '<p class="empty">Ou poko gen kòmand.</p>';
-  } catch (e) { document.getElementById('msg').textContent = 'Koneksyon an pa bon. N ap eseye ankò.'; }
+      <p class="price">${money(o.total)}</p>
+      ${o.status === 'wait' ? `<a class="btn" style="margin-bottom:8px" href="pay.html?id=${encodeURIComponent(o.id)}"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Peye kounye a</a>` : ''}
+      <a class="btn ${o.status === 'wait' ? 'ghost' : ''}" href="track.html?id=${encodeURIComponent(o.id)}">Swiv Kòmand</a></article>`).join('') || '<p class="empty">Ou poko gen kòmand.</p>';
+  } catch (e) { $('list').innerHTML = '<p class="empty">Koneksyon an pa bon. N ap eseye ankò.</p>'; }
 }
-load(); setInterval(load, 10000);
+
+// ----- favori -----
+async function loadFavs() {
+  try {
+    const f = await api('/api/customer/favorites');
+    localStorage.setItem('ogsun_favs', JSON.stringify(f.map(p => String(p.id))));
+    $('favList').innerHTML = f.map(p => `<article class="card fav"><img src="${esc(p.image_url)}" alt=""><div style="flex:1;min-width:0"><a href="product.html?id=${encodeURIComponent(p.id)}"><b>${esc(p.name)}</b></a><p class="price" style="margin:4px 0 0;font-size:1.2rem">${money(p.price)}</p></div><button class="del" data-del="${esc(p.id)}" aria-label="Retire"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></article>`).join('') || '<p class="empty">Ou poko gen favori. Peze kè a sou yon pwodui.</p>';
+  } catch (e) { say(e.message, true); }
+}
+$('favList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b) return; try { await api('/api/customer/favorites/' + encodeURIComponent(b.dataset.del), 'DELETE'); loadFavs(); } catch (x) { say(x.message, true); } };
+
+// ----- adrès -----
+let gps = null;
+async function loadAddr() {
+  try {
+    const a = await api('/api/customer/addresses');
+    $('addrList').innerHTML = a.map(x => `<article class="card row"><div><b>${esc(x.label)}</b><p class="muted">${esc(x.address)}</p>${x.lat != null ? '<p class="muted">Pozisyon GPS sove</p>' : ''}</div><button class="del" data-del="${esc(x.id)}" aria-label="Efase"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></article>`).join('') || '<p class="empty">Ou poko gen adrès sove.</p>';
+  } catch (e) { say(e.message, true); }
+}
+$('addrList').onclick = async e => { const b = e.target.closest('[data-del]'); if (!b || !confirm('Efase adrès sa a?')) return; try { await api('/api/customer/addresses/' + encodeURIComponent(b.dataset.del), 'DELETE'); loadAddr(); } catch (x) { say(x.message, true); } };
+$('aGps').onclick = () => {
+  if (!navigator.geolocation) return say('Telefòn ou pa sipòte GPS.', true);
+  navigator.geolocation.getCurrentPosition(p => { gps = { lat: p.coords.latitude, lng: p.coords.longitude }; $('aGpsOk').textContent = 'Pozisyon ou pran.'; }, () => say('Pa ka pran pozisyon ou. Otorize GPS la.', true), { enableHighAccuracy: true, timeout: 15000 });
+};
+$('aSave').onclick = async () => {
+  try {
+    await api('/api/customer/addresses', 'POST', { label: $('aLabel').value, address: $('aText').value, ...(gps || {}) });
+    $('aLabel').value = $('aText').value = $('aGpsOk').textContent = ''; gps = null; say('Adrès sove.'); loadAddr();
+  } catch (e) { say(e.message, true); }
+};
+
+// ----- dashboard, pwen, parrainage -----
+async function loadMe() {
+  try {
+    const d = await api('/api/customer/dashboard');
+    $('pts').textContent = d.points.toLocaleString('fr-FR'); $('cr').textContent = money(d.credit);
+    $('myCode').textContent = d.referral_code; $('rw').textContent = d.reward;
+    const link = location.origin + '/customer-register.html?ref=' + encodeURIComponent(d.referral_code);
+    $('wa').href = 'https://wa.me/?text=' + encodeURIComponent('Vin achte sou OGSUN MACHE LAKAY! Enskri ak kòd mwen ' + d.referral_code + ' epi nou chak resevwa ' + d.reward + ' GDS kredi: ' + link);
+    $('copy').onclick = () => navigator.clipboard.writeText(link).then(() => say('Lyen an kopye.'), () => say(link));
+    $('refList').innerHTML = d.referrals.map(r => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(r.name)}</span><b style="color:var(--ok)">+${money(r.reward)}</b></div>`).join('') || '<p class="muted">Pèsonn poko enskri ak kòd ou.</p>';
+  } catch (e) { say(e.message, true); }
+}
+loadMe(); loadOrders(); setInterval(loadOrders, 10000);
+show(['orders', 'favs', 'addr', 'ref'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'orders');
 </script>
 </body>
 </html>

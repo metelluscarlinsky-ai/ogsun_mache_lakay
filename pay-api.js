@@ -49,7 +49,7 @@ module.exports = function payApi(app, supabase, JWT_SECRET) {
     }
     if (!(sum > 0)) throw new Bad('Kòmand lan vid.');
     const fee = sum > Number(env.FREE_DELIVERY_OVER || 2500) ? 0 : Number(env.DELIVERY_FEE || 200);
-    return Math.round((sum + fee) * 100) / 100;
+    return Math.max(1, Math.round((sum + fee - Number(order.discount || 0)) * 100) / 100);
   }
   async function payable(req) {
     const o = await getOrder(req.body.id);
