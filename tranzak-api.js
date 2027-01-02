@@ -34,8 +34,8 @@ module.exports = function(app, supabase, JWT_SECRET) {
   }
 
   function phoneMatch(a, b) {
-    const p1 = String(a || '').replace(/D/g, '');
-    const p2 = String(b || '').replace(/D/g, '');
+    const p1 = String(a || '').replace(/\D/g, '');
+    const p2 = String(b || '').replace(/\D/g, '');
     if (!p1 || !p2) return false;
     if (p1 === p2) return true;
     if (p1.length >= 8 && p2.length >= 8 && p1.slice(-8) === p2.slice(-8)) return true;
@@ -64,7 +64,7 @@ module.exports = function(app, supabase, JWT_SECRET) {
         return res.status(403).json({ error: 'Telefon pa bon' });
       }
       
-      const amount = Math.round(Number(order.total || 0));
+      const amount = Math.round(Number(order.total || 0) - Number(order.discount || 0));
       if (amount < 20) return res.status(400).json({ error: 'Minimom 20 HTG (ou gen ' + amount + ')' });
       
       const payload = {
@@ -103,47 +103,32 @@ module.exports = function(app, supabase, JWT_SECRET) {
     }
   });
 
-  app.post('/api/tranzak/verify', async function(req, res) {
+  // Sèl sous verite: tranzaksyon an nan baz nou + repons Tranzak. Pa janm kwè order_id kliyan an voye.
+  async function settle(tx) {
+    const p = await run(supabase.from('payments').select('*').eq('ref', String(tx)).eq('method', 'tranzak-natcash').maybeSingle());
+    if (!p) return null;
+    if (p.status === 'paid') return { status: 'paid', order_id: p.order_id };
+    const data = (await client.get('/payments/' + encodeURIComponent(p.ref) + '/verify')).data;
+    const ok = data.status === 'success' || data.status === 'successful';
+    if (ok && data.amount != null && Number(data.amount) < Number(p.amount)) return { status: 'failed', order_id: p.order_id };
+    if (ok) {
+      await run(supabase.from('orders').update({ status: 'confirmed', payment_method: 'tranzak-natcash' }).eq('id', p.order_id).eq('status', 'pending'));
+      await run(supabase.from('payments').update({ status: 'paid' }).eq('id', p.id));
+      return { status: 'paid', order_id: p.order_id };
+    }
+    if (data.status === 'failed') await run(supabase.from('payments').update({ status: 'rejected' }).eq('id', p.id));
+    return { status: data.status || 'processing', order_id: p.order_id };
+  }
+  const handle = field => async function(req, res) {
     try {
       if (!API_KEY) return res.status(503).json({ error: 'Tranzak pa aktif' });
-      const tx = req.body.transaction_id;
-      const order_id = req.body.order_id;
-      if (!tx) return res.status(400).json({ error: 'transaction_id obligatwa' });
-      
-      const r = await client.get('/payments/' + tx + '/verify');
-      const data = r.data;
-      
-      if (data.status === 'success' || data.status === 'successful') {
-        await run(supabase.from('orders').update({ status: 'confirmed', payment_method: 'tranzak-natcash' }).eq('id', order_id).eq('status', 'pending'));
-        await run(supabase.from('payments').update({ status: 'paid' }).eq('ref', tx));
-        res.json({ success: true, status: 'paid', order_id: order_id });
-      } else if (data.status === 'failed') {
-        await run(supabase.from('payments').update({ status: 'rejected' }).eq('ref', tx));
-        res.json({ success: false, status: 'failed' });
-      } else {
-        res.json({ success: true, status: data.status || 'processing' });
-      }
-    } catch (e) {
-      res.status(500).json({ error: 'Ere verifye: ' + e.message });
-    }
-  });
-
-  app.post('/api/tranzak/webhook', async function(req, res) {
-    try {
-      const b = req.body;
-      console.log('Tranzak webhook:', b.event, b.transaction_id);
-      if (b.event === 'payment.success' && b.status === 'success') {
-        const orderId = String(b.reference || '').replace('OGSUN-', '');
-        if (orderId) {
-          await run(supabase.from('orders').update({ status: 'confirmed', payment_method: 'tranzak-natcash' }).eq('id', orderId).eq('status', 'pending'));
-          await run(supabase.from('payments').update({ status: 'paid' }).eq('ref', b.transaction_id));
-        }
-      }
-      res.json({ received: true });
-    } catch (e) {
-      res.status(500).json({ error: 'Ere' });
-    }
-  });
+      const r = req.body[field] && await settle(req.body[field]);
+      if (!r) return res.status(404).json({ error: 'Tranzaksyon pa jwenn' });
+      res.json({ success: r.status !== 'failed', ...r });
+    } catch (e) { console.error('tranzak:', e.message); res.status(500).json({ error: 'Ere verifye' }); }
+  };
+  app.post('/api/tranzak/verify', handle('transaction_id'));
+  app.post('/api/tranzak/webhook', handle('transaction_id'));
 
   app.post('/api/tranzak/info', async function(req, res) {
     try {

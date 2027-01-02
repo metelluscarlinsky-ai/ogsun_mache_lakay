@@ -5,7 +5,7 @@ module.exports = function(app, supabase, JWT_SECRET) {
   const auth = (...roles) => (req, res, next) => {
     const u = userOf(req);
     if (!u || !roles.includes(u.role)) return res.status(401).json({ error: 'Konekte ankò.' });
-    req.user = u; next();
+    req.user = { ...u, id: u.role === 'customer' ? u.phone : String(u.id) }; next();
   };
   const safe = fn => async (req, res) => {
     try { await fn(req, res); }
@@ -21,11 +21,9 @@ module.exports = function(app, supabase, JWT_SECRET) {
     let conversation;
     if (role === 'customer') {
       if (!merchant_id) return res.status(400).json({ error: 'merchant_id obligatwa' });
-      let conv = await run(supabase.from('conversations').select('*')
-        .eq('customer_id', req.user.id)
-        .eq('merchant_id', merchant_id)
-        .eq('product_id', product_id || null)
-        .maybeSingle());
+      let q = supabase.from('conversations').select('*').eq('customer_id', req.user.id).eq('merchant_id', merchant_id);
+      q = product_id ? q.eq('product_id', product_id) : q.is('product_id', null);
+      let conv = (await run(q.limit(1)))[0];
       if (!conv) {
         const created = await run(supabase.from('conversations').insert([{
           customer_id: req.user.id,

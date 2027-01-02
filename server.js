@@ -15,18 +15,22 @@ app.use(helmet({ contentSecurityPolicy: false, referrerPolicy: { policy: 'strict
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(cookieParser());
+app.set('trust proxy', 1);
+const rateLimit = require('express-rate-limit');
+app.use(['/api/admin/login', '/api/merchant/login', '/api/driver/login', '/api/merchant/register', '/api/driver/register'], rateLimit({ windowMs: 15 * 60000, max: 20, message: { error: 'Twòp esè. Tann 15 minit.' } }));
+app.use('/api/webhook/sale', rateLimit({ windowMs: 60 * 60000, max: 10 }));
+const pw = require('./password');
 
-const supabase = createClient(
-  'https://tbgltnltmbeobfsctixt.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRiZ2x0bmx0bWJlb2Jmc2N0aXh0Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4NDc0NzcxMywiZXhwIjoyMTAwMzIzNzEzfQ.HvP5aRKwjIXbJIaUdIT4_04nun9hNv6tD-UClQ-G-cA'
-);
+const need = ['SUPABASE_SERVICE_KEY', 'JWT_SECRET', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'ADMIN_SECRET_CODE'].filter(k => !process.env[k]);
+if (need.length) { console.error('Varyab ki manke nan .env: ' + need.join(', ')); process.exit(1); }
+const supabase = createClient(process.env.SUPABASE_URL || 'https://tbgltnltmbeobfsctixt.supabase.co', process.env.SUPABASE_SERVICE_KEY);
 
-const JWT_SECRET = 'OgsunSecret2026!';
+const JWT_SECRET = process.env.JWT_SECRET;
 const upload = multer({ storage: multer.memoryStorage() });
 const crypto = require('crypto');
 const FREE_DELIVERY_OVER = 2500, DELIVERY_PRICE = 200;
 const orderKey = id => crypto.createHmac('sha256', JWT_SECRET).update('order:' + id).digest('hex').slice(0, 24);
-const waNumber = p => { const d = String(p || '').replace(/D/g, ''); return d.length === 8 ? '509' + d : d; };
+const waNumber = p => { const d = String(p || '').replace(/\D/g, ''); return d.length === 8 ? '509' + d : d; };
 const userOf = req => { try { return jwt.verify(String(req.headers.authorization || '').replace('Bearer ', ''), JWT_SECRET); } catch (e) { return null; } };
 const auth = (...roles) => (req, res, next) => { const u = userOf(req); if (!u || !roles.includes(u.role)) return res.status(401).json({ error: 'Konekte ankò.' }); req.user = u; next(); };
 const safe = fn => async (req, res) => { try { await fn(req, res); } catch (e) { console.error(e); res.status(500).json({ error: e.message || 'Erè sèvè' }); } };
@@ -77,7 +81,7 @@ require('./customer-api')(app, supabase, JWT_SECRET);
 require('./notify-api')(app, supabase, JWT_SECRET);
 
 app.post('/api/admin/login', (req, res) => {
-  if (req.body.email === 'metelluscarlinsky@gmail.com' && req.body.password === 'OGPLUG45' && req.body.secret_code === 'carlinsky') {
+  if (req.body.email === process.env.ADMIN_EMAIL && req.body.password === process.env.ADMIN_PASSWORD && req.body.secret_code === process.env.ADMIN_SECRET_CODE) {
     return res.json({ success: true, token: jwt.sign({ role: 'admin' }, JWT_SECRET, { expiresIn: '24h' }) });
   }
   res.status(401).json({ error: 'Idantifyan pa bon' });
@@ -85,17 +89,21 @@ app.post('/api/admin/login', (req, res) => {
 
 // ========== MACHANN ==========
 app.post('/api/merchant/register', async (req, res) => {
-  const { name, email, phone, password, website_link } = req.body;
+  const { name, email, phone, password, website_link, ref } = req.body;
+  if (!name || !email || !phone || String(password || '').length < 6) return res.status(400).json({ error: 'Ranpli tout chan yo (modpas: 6 karaktè omwen).' });
+  const { data: dup } = await supabase.from('merchants').select('id').eq('email', email);
+  if (dup && dup.length) return res.status(409).json({ error: 'Imèl sa a gen kont deja.' });
+  const { data: sponsor } = ref ? await supabase.from('merchants').select('id').eq('id', String(ref)).maybeSingle() : { data: null };
   const id = 'M' + Date.now();
   const sub_end = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-  const { error } = await supabase.from('merchants').insert([{ id, name, email, phone, password, website_link: website_link || null, status: 'active', sub_end, is_verified: true }]);
+  const { error } = await supabase.from('merchants').insert([{ id, name, email, phone, password: pw.hash(password), referred_by: sponsor ? sponsor.id : null, website_link: website_link || null, status: 'active', sub_end, is_verified: true }]);
   if (error) return res.status(400).json({ error: error.message });
   res.json({ success: true });
 });
 
 app.post('/api/merchant/login', async (req, res) => {
-  const { data: m, error } = await supabase.from('merchants').select('*').eq('email', req.body.email).eq('password', req.body.password).single();
-  if (error || !m) return res.status(401).json({ error: 'Pa bon' });
+  const m = await pw.login(supabase, 'merchants', 'email', req.body.email, req.body.password);
+  if (!m) return res.status(401).json({ error: 'Pa bon' });
   res.json({ success: true, token: jwt.sign({ id: m.id, role: 'merchant' }, JWT_SECRET, { expiresIn: '24h' }), merchant: { ...m, password: undefined } });
 });
 
@@ -115,6 +123,11 @@ app.get('/api/merchant/orders/:merchantId', auth('merchant', 'admin'), safe(asyn
 app.post('/api/merchant/products', auth('merchant', 'admin'), upload.single('image'), async (req, res) => {
   if (req.user.role === 'merchant') req.body.merchant_id = req.user.id;
   try {
+    if (req.user.role === 'merchant') {
+      const m = await run(supabase.from('merchants').select('*').eq('id', req.user.id).single());
+      if (m.status !== 'active') return res.status(403).json({ error: 'Kont sa a sispann.' });
+      req.body.merchant_name = m.name; req.body.merchant_phone = m.phone;
+    }
     let image_url = 'logo.png';
     if (req.file) {
       const fileName = Date.now() + (path.extname(req.file.originalname) || '.png');
@@ -131,14 +144,14 @@ app.post('/api/merchant/products', auth('merchant', 'admin'), upload.single('ima
 // ========== LIVRÈ ==========
 app.post('/api/driver/register', safe(async (req, res) => {
   const { name, phone, password } = req.body;
-  const { error } = await supabase.from('drivers').insert([{ id: 'D' + Date.now(), name, phone, password, is_online: false, status: 'active' }]);
+  const { error } = await supabase.from('drivers').insert([{ id: 'D' + Date.now(), name, phone, password: pw.hash(password), is_online: false, status: 'active' }]);
   if (error) return res.status(400).json({ error: error.message });
   res.json({ success: true });
 }));
 
 app.post('/api/driver/login', safe(async (req, res) => {
-  const { data: d, error } = await supabase.from('drivers').select('*').eq('phone', req.body.phone).eq('password', req.body.password).single();
-  if (error || !d) return res.status(401).json({ error: 'Telefòn oswa modpas pa bon' });
+  const d = await pw.login(supabase, 'drivers', 'phone', req.body.phone, req.body.password);
+  if (!d) return res.status(401).json({ error: 'Telefòn oswa modpas pa bon' });
   res.json({ success: true, token: jwt.sign({ id: d.id, role: 'driver' }, JWT_SECRET, { expiresIn: '24h' }), driver: { ...d, password: undefined } });
 }));
 
@@ -220,6 +233,9 @@ app.get('/api/order/:orderId/tracking', safe(async (req, res) => {
   const { orderId } = req.params;
   const o = await run(supabase.from('orders').select('*').eq('id', orderId).maybeSingle());
   if (!o) return res.status(404).json({ error: 'Kòmand pa jwenn' });
+  const u = userOf(req);
+  const ok = req.query.key === orderKey(orderId) || (u && (u.role === 'admin' || (u.role === 'merchant' && String(o.merchant_id) === String(u.id)) || (u.role === 'driver' && String(o.driver_id) === String(u.id))));
+  if (!ok) return res.status(403).json({ error: 'Aksè refize' });
 
   let merchant = null;
   if (o.merchant_id) {
@@ -289,7 +305,8 @@ app.get('/api/products', async (req, res) => {
 app.get('/api/store/:id', async (req, res) => {
     const { data: merchant } = await supabase.from('merchants').select('*').eq('id', req.params.id).single();
     const { data: products } = await supabase.from('products').select('*').eq('merchant_id', req.params.id);
-    res.json({ merchant, products: products || [] });
+    const { password, email, sub_end, referred_by, ...pub } = merchant || {};
+    res.json({ merchant: merchant ? pub : null, products: products || [] });
 });
 
 app.get('/api/categories', (req, res) => res.json([{id:1,name:'Manje'},{id:2,name:'Bwason'},{id:3,name:'Vètman'},{id:4,name:'Elektwonik'},{id:5,name:'Kay'},{id:6,name:'Bote'},{id:7,name:'Sante'},{id:8,name:'Lwazi'},{id:9,name:'Edikasyon'},{id:10,name:'Lòt'}]));

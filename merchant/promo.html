@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="ht"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kòd Promo</title><style>body{font-family:system-ui;background:#0d1117;color:#fff;max-width:600px;margin:auto;padding:14px}input,button{width:100%;box-sizing:border-box;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #30363d;font:inherit;background:#161b22;color:#fff}button{background:#00d494;color:#04150f;font-weight:700}.c{background:#161b22;border-radius:10px;padding:10px;margin:8px 0}a{color:#00d494}</style></head><body><a href="dashboard.html">← Retounen</a>
+<h2>Envite lòt machann</h2><button id="inv">Pataje lyen enskripsyon an</button><p id="refs"></p>
+<h2>Kreye kòd promo</h2><input id="code" placeholder="Kòd (ex: BOUTIK10)"><input id="pct" type="number" placeholder="Rabè %"><input id="min" type="number" placeholder="Minimòm GDS (opsyonèl)"><input id="max" type="number" placeholder="Kantite itilizasyon (opsyonèl)"><button id="add">Kreye</button><div id="list"></div>
+<script>
+const $=i=>document.getElementById(i);
+const el=(t,x,c)=>{const e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e};
+const t=localStorage.getItem('merchant_token'),me=JSON.parse(localStorage.getItem('merchant_data')||'{}');if(!t)location.href='login.html';
+const api=async(u,m,b)=>{const r=await fetch(u,{method:m||'GET',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:b&&JSON.stringify(b)});if(r.status===401)location.href='login.html';const d=await r.json();if(!r.ok)throw new Error(d.error);return d};
+const share=async text=>{if(navigator.share){try{await navigator.share({text})}catch(e){}}else location.href='https://wa.me/?text='+encodeURIComponent(text)};
+$('inv').onclick=()=>share('Vin vann sou OGSUN MACHE LAKAY: '+location.origin+'/merchant/register.html?ref='+encodeURIComponent(me.id));
+async function load(){const codes=await api('/api/promo/list');$('list').textContent='';for(const p of codes.filter(p=>p.active)){const d=el('div',p.code+' : -'+p.percent+'% ('+(p.used||0)+' itilizasyon)','c'),s=el('button','Pataje'),x=el('button','Dezaktive');s.onclick=()=>share('Sèvi ak kòd '+p.code+' pou jwenn '+p.percent+'% rabè: '+location.origin+'/store.html?id='+encodeURIComponent(me.id));x.onclick=async()=>{await api('/api/promo/'+encodeURIComponent(p.code),'DELETE');load()};d.append(s,x);$('list').append(d)}
+const r=await api('/api/merchant/referrals');$('refs').textContent=r.count+' machann enskri ak lyen ou.'}
+$('add').onclick=async()=>{try{await api('/api/promo/create','POST',{code:$('code').value,discount_percent:$('pct').value,min_amount:$('min').value,max_uses:$('max').value});$('code').value='';load()}catch(e){alert(e.message)}};
+load().catch(e=>alert(e.message));
+</script></body></html>

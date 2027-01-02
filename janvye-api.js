@@ -177,7 +177,17 @@ module.exports = function janvyeApi(app, supabase, JWT_SECRET) {
       if (p.max_uses && Number(p.used || 0) >= Number(p.max_uses)) throw new Bad('Kòd sa a rive nan limit li.');
       const dup = await run(supabase.from('promo_uses').select('*').eq('code', code).eq('phone', phoneKey(o.customer_phone)));
       if (dup.length) throw new Bad('Ou deja sèvi ak kòd sa a.');
-      discount += Math.round(sum * Number(p.percent) / 100);
+      let base = sum;
+      if (p.merchant_id) {
+        base = 0;
+        for (const i of o.items || []) {
+          const pr = await run(supabase.from('products').select('*').eq('id', i.id).maybeSingle());
+          if (pr && String(pr.merchant_id) === String(p.merchant_id)) base += Number(pr.price) * parseInt(i.quantity || i.qty, 10);
+        }
+        if (!base) throw new Bad('Kòd sa a pa pou pwodui ki nan panyen ou.');
+      }
+      if (p.min_amount && base < Number(p.min_amount)) throw new Bad('Minimòm ' + p.min_amount + ' GDS pou kòd sa a.');
+      discount += Math.round(base * Number(p.percent) / 100);
       used = p; label = code;
     }
     let credit = 0;
