@@ -111,7 +111,7 @@ app.post('/api/merchant/login', async (req, res) => {
 app.put('/api/merchant/location', auth('merchant', 'admin'), safe(async (req, res) => {
   const { lat, lng } = req.body;
   if (!lat || !lng) return res.status(400).json({ error: 'Lat ak lng obligatwa' });
-  await run(supabase.from('merchants').update({ latitude: lat, longitude: lng }).eq('id', req.user.id));
+  await run(supabase.from('merchants').update({ lat, lng }).eq('id', req.user.id));
   res.json({ success: true });
 }));
 
@@ -253,8 +253,8 @@ app.get('/api/order/:orderId/tracking', safe(async (req, res) => {
     driver_last_update: o.driver_last_update,
     customer_name: o.customer_name,
     customer_address: o.customer_address,
-    merchant_lat: merchant ? merchant.latitude : null,
-    merchant_lng: merchant ? merchant.longitude : null,
+    merchant_lat: merchant ? merchant.lat : null,
+    merchant_lng: merchant ? merchant.lng : null,
     merchant_name: merchant ? merchant.name : null
   });
 }));

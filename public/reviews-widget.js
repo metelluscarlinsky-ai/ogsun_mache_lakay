@@ -93,19 +93,20 @@
           <button class="rev-btn" id="rev-submit"><i class="fa-solid fa-paper-plane"></i> Voye Revizyon</button>
         </div>` : ''}
       </div>`);
-    main.appendChild(section);
+    // product.html reekri <main>, donk nou mete seksyon an deyò l
+    if (main === document.body) main.appendChild(section); else main.after(section);
+    section.style.marginBottom = '110px';
 
     const contactBtn = el(`
       <button class="rev-btn-contact" id="rev-contact-btn">
         <i class="fa-solid fa-comment-dots"></i> Kontakte Machann
       </button>`);
     if (token) {
-      const bar = document.querySelector('.sticky-bar') || main;
-      bar.appendChild(contactBtn);
+      section.prepend(contactBtn);
       contactBtn.onclick = () => openChatModal();
     } else {
       contactBtn.onclick = () => { alert('Konekte sou kont ou pou w ka kontakte machann lan.'); location.href = 'customer-login.html'; };
-      document.querySelector('.rev-form')?.remove();
+      section.prepend(contactBtn);
     }
 
     const submit = document.getElementById('rev-submit');

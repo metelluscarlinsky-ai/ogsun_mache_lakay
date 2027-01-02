@@ -65,6 +65,12 @@ module.exports = function(app, supabase, JWT_SECRET) {
       const unread = await run(supabase.from('messages').select('id')
         .eq('conversation_id', c.id).eq('is_read', false).neq('sender_role', req.user.role));
       c.unread = unread.length;
+      const other = req.user.role === 'customer'
+        ? await run(supabase.from('merchants').select('name').eq('id', c.merchant_id).maybeSingle())
+        : await run(supabase.from('customers').select('name').eq('phone', c.customer_id).maybeSingle());
+      c.other_name = other ? other.name : 'Itilizatè';
+      const prod = c.product_id ? await run(supabase.from('products').select('name').eq('id', c.product_id).maybeSingle()) : null;
+      c.product_name = prod ? prod.name : '';
     }
     res.json(convs);
   }));
